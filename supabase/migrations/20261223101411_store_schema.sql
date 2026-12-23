@@ -42,8 +42,7 @@ create trigger sync_admin
   for each row execute function private.sync_admin();
 
 create function public.is_admin() returns boolean
-language sql stable security invoker set search_path = '' as $$ select private.is_admin();
-$$;
+language sql stable security invoker set search_path = '' as $$ select private.is_admin(); $$;
 
 create function private.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
@@ -320,8 +319,7 @@ begin
   select pr.name into v_bad
     from jsonb_array_elements(p -> 'items') i
     join public.products pr on pr.id = (i ->> 'product_id')::bigint
-
-  where not pr.sell_without_stock and pr.stock < (i ->> 'quantity')::int limit 1;
+   where not pr.sell_without_stock and pr.stock < (i ->> 'quantity')::int limit 1;
   if v_bad is not null then
     raise exception 'There is not enough stock of %.', v_bad using errcode = 'P0001';
   end if;
@@ -463,15 +461,13 @@ language plpgsql security definer set search_path = '' as $$
 begin
   update public.products pr set stock = pr.stock + (oi.quantity - oi.to_source)
     from public.order_items oi
-
-  where oi.order_id = p_order.id and pr.id = oi.product_id;
+   where oi.order_id = p_order.id and pr.id = oi.product_id;
   if p_order.coupon_id is not null then
     update public.coupons set used_count = greatest(used_count - 1, 0) where id = p_order.coupon_id;
   end if;
   update public.orders set status = 'cancelled',
     payment_status = case payment_status when 'paid' then 'refund_due' else 'void' end
-
-  where id = p_order.id;
+   where id = p_order.id;
   insert into public.order_events (order_id, status, note) values (p_order.id, 'cancelled', p_note);
 end $$;
 
@@ -507,13 +503,11 @@ language plpgsql security definer set search_path = '' as $$
 declare pay public.payments; o public.orders; v_order_id bigint;
 begin
   select order_id into v_order_id from public.payments
-
-  where provider = p_provider and provider_order_id = p_provider_order_id;
+   where provider = p_provider and provider_order_id = p_provider_order_id;
   if v_order_id is null then raise exception 'Unknown payment.'; end if;
   select * into o from public.orders where id = v_order_id for update;
   select * into pay from public.payments
-
-  where provider = p_provider and provider_order_id = p_provider_order_id for update;
+   where provider = p_provider and provider_order_id = p_provider_order_id for update;
   if pay.status <> 'created' then return o.access_token; end if;
   if pay.amount <> p_amount then raise exception 'Payment amount does not match the order.'; end if;
 
@@ -558,8 +552,7 @@ $$;
 create function private.find_order(p_number text, p_email text) returns uuid
 language sql stable security definer set search_path = '' as $$
   select access_token from public.orders
-
-  where number = upper(trim(p_number)) and email = lower(trim(p_email));
+   where number = upper(trim(p_number)) and email = lower(trim(p_email));
 $$;
 
 create function private.submit_review(p_token uuid, p_item_id bigint, p_rating int, p_title text, p_body text, p_name text) returns void
@@ -568,8 +561,7 @@ declare v_product bigint;
 begin
   select i.product_id into v_product
     from public.order_items i join public.orders o on o.id = i.order_id
-
-  where i.id = p_item_id and o.access_token = p_token and o.status = 'delivered';
+   where i.id = p_item_id and o.access_token = p_token and o.status = 'delivered';
   if v_product is null then
     raise exception 'You can review an item once it has been delivered.' using errcode = 'P0001';
   end if;
@@ -616,8 +608,7 @@ begin
     payment_status = case
       when p_status = 'returned' and payment_status = 'paid' then 'refund_due'
       else payment_status end
-
-  where id = p_id;
+   where id = p_id;
   if p_status = 'returned' and p_restock then
     update public.products pr set stock = pr.stock + oi.quantity
       from public.order_items oi where oi.order_id = p_id and pr.id = oi.product_id;
@@ -648,8 +639,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_admin() then raise exception 'Not allowed.' using errcode = '42501'; end if;
   update public.order_items set sourced_at = now()
-
-  where id = any (p_item_ids) and to_source > 0 and sourced_at is null;
+   where id = any (p_item_ids) and to_source > 0 and sourced_at is null;
 end $$;
 
 -- ---------------------------------------------------------------- API entry points
