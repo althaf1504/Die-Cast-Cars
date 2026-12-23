@@ -1,12 +1,19 @@
 # Die-Cast Cars
 
-An online store for die-cast model cars, with its own admin area at `/admin`.
+Two websites that share one database: the store customers use, and a separate site where the owner runs it.
 Next.js on Vercel, Supabase for the database, logins and photos, Razorpay for payments.
 
 ## What it does
 
 - **Store:** catalogue, search, percentage discounts, cart, coupons, checkout, order tracking, customer accounts (details, addresses, past orders), and reviews from people whose order was delivered.
-- **Admin:** orders and delivery steps, the buying list (what paid orders need from suppliers), products with photos and videos, quick stock and discount edits, WhatsApp messages, coupons, delivery options, reviews, policy pages, settings.
+- **Owner's site:** a restock page (sold out and running low), orders and delivery steps, the buying list (what paid orders need from suppliers), products with photos and videos, quick stock and discount edits, WhatsApp messages, coupons, delivery options, reviews, policy pages, settings.
+
+## Where things are
+
+- `store/`: the customer website. It has no owner pages in it.
+- `owner/`: the owner's website. It has its own address, login and plain design, and holds no secret keys.
+- `shared/`: the few pieces both use, such as price formatting and the database's types.
+- `supabase/`: the database both read and write, with the rules that decide who may do what.
 
 ## Run it on your computer
 
@@ -15,12 +22,20 @@ You need Node 22 or later and Docker.
 ```sh
 npm install
 npm run db:start        # local database, with made-up sample products
-cp .env.example .env.local
-npx supabase status     # copy the URL and the two keys into .env.local
-npm run dev
+cp store/.env.example store/.env.local
+cp owner/.env.example owner/.env.local
+npx supabase status     # copy the URL and keys into both .env.local files
+npm run dev:store       # http://localhost:3000
+npm run dev:owner       # http://127.0.0.1:3001
 ```
 
+Open the owner's site as `127.0.0.1`, not `localhost`. Browsers share logins between ports of the same name, and this keeps the two apart.
+
 `npm test` checks the rules that protect money, stock and private data. It needs the local database running.
+
+## Put it online
+
+Make two Vercel projects from this repository, with **Root Directory** set to `store` for one and `owner` for the other. Give each the settings in its own `.env.example`. The owner's site needs `NEXT_PUBLIC_STORE_URL`, the store's address, for its links and WhatsApp messages.
 
 ## Who can manage the store
 
@@ -41,15 +56,19 @@ Shoppers sign up with an email and password, or check out as a guest and save th
 
 ## WhatsApp
 
-An order's admin page opens WhatsApp with a message written for its current step, and you press send. The wording is in `src/lib/whatsapp.ts`, ready to be reused if messages are later sent automatically through the WhatsApp Business Platform. `orders.whatsapp_ok` records who agreed to receive them.
+An order's page on the owner's site opens WhatsApp with a message written for its current step, and you press send. The wording is in `owner/src/lib/whatsapp.ts`, ready to be reused if messages are later sent automatically through the WhatsApp Business Platform. `orders.whatsapp_ok` records who agreed to receive them.
+
+## The vintage car
+
+Opening a model from a card sends a vintage car to fetch it and carry it to its page (`store/src/lib/haul.ts`). The page opens one second after the click. Until then another click takes over, and a second click on the same model opens it at once. People who ask their device for less motion go straight to the page.
 
 ## How the money is kept safe
 
 - Prices, discounts, coupons and stock are worked out in the database (`private.quote`, `private.place_order`). Figures from the browser are never trusted.
 - An unpaid order holds its stock for 30 minutes, then lets it go.
 - A payment counts only after its signature and amount are checked. The webhook at `/api/webhooks/razorpay` confirms it even if the customer closes the page.
-- To use another payment company, write one file like `src/lib/payments/razorpay.ts`, return it from `src/lib/payments/index.ts`, and change `src/lib/payments/browser.ts`.
+- To use another payment company, write one file like `store/src/lib/payments/razorpay.ts`, return it from `store/src/lib/payments/index.ts`, and change `store/src/lib/payments/browser.ts`.
 
 ## Turning on Razorpay
 
-Checkout stays closed until `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `SUPABASE_SECRET_KEY` are set in Vercel. Add a webhook in Razorpay for `payment.captured` and `order.paid`, pointing at `https://<your-site>/api/webhooks/razorpay`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+Checkout stays closed until `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `SUPABASE_SECRET_KEY` are set on the store's Vercel project. Add a webhook in Razorpay for `payment.captured` and `order.paid`, pointing at `https://<your-site>/api/webhooks/razorpay`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
