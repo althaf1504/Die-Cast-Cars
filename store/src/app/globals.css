@@ -82,7 +82,7 @@
     background: radial-gradient(ellipse 62% 58% at 50% 54%, white 35%, color-mix(in oklab, var(--accent) 45%, white) 72%, var(--accent) 118%);
   }
   .photo-plain { object-fit: contain; mix-blend-mode: multiply; }
-  .photo-full { object-fit: cover; }
+  .photo-full { object-fit: contain; }
 
   /* Pages sit in a column unless they open with something full width. */
   .page:not(:has(> .full)) { width: 100%; max-width: 80rem; margin-inline: auto; padding: 2.5rem 1rem; }
@@ -168,6 +168,9 @@
 ::view-transition { pointer-events: none; }
 ::view-transition-group(.morph) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+/* The vintage car drives over both pages, so the old one must not linger as a still picture. */
+:root:active-view-transition-type(haul)::view-transition-old(root) { display: none; }
+:root:active-view-transition-type(haul)::view-transition-new(root) { animation: none; }
 ::view-transition-group(site-header) { animation: none; z-index: 100; }
 ::view-transition-old(site-header) { display: none; }
 ::view-transition-new(site-header) { animation: none; }

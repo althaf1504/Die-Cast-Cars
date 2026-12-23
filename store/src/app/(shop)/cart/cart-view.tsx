@@ -18,7 +18,7 @@ export function CartView() {
     return (
       <div className="grid justify-items-center gap-5 py-10 text-center">
         <div className="relative h-36 w-full max-w-sm"><Photo src="/art/toy-side.webp" alt="" sizes="24rem" className="roll-in object-contain" /></div>
-        <h1 className="shout">Your garage is empty</h1>
+        <h1 className="shout">Your cart is empty</h1>
         <Link href="/shop" className="btn">See every model</Link>
       </div>
     );

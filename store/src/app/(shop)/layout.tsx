@@ -20,11 +20,13 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           </form>
           <nav aria-label="Your account" className="ml-auto flex items-center gap-4 sm:gap-5">
             <Link href="/track" className="hidden font-bold hover:underline sm:block">Track order</Link>
+            <Link href="/garage" className="hidden font-bold hover:underline sm:block">My Garage</Link>
             {account}
             <CartLink />
           </nav>
         </div>
         <nav aria-label="Categories" className="mx-auto flex max-w-7xl gap-x-6 overflow-x-auto px-4 pb-2.5 font-semibold [scrollbar-width:none]">
+          <Link href="/garage" className="shrink-0 text-sun hover:underline sm:hidden">My Garage</Link>
           <Link href="/shop" className="shrink-0 hover:text-sun">Everything</Link>
           {categories.map((c) => (
             <Link key={c.id} href={`/shop?category=${c.slug}`} className="shrink-0 hover:text-sun">{c.name}</Link>
@@ -42,6 +44,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           <nav aria-label="Help" className="grid grid-cols-2 content-start gap-x-10 gap-y-2.5">
             <Link href="/track" className="hover:text-sun">Track order</Link>
             <Link href="/account" className="hover:text-sun">Your account</Link>
+            <Link href="/garage" className="hover:text-sun">My Garage</Link>
             <Link href="/contact" className="hover:text-sun">Contact us</Link>
             {policies.map((p) => <Link key={p.slug} href={`/policies/${p.slug}`} className="hover:text-sun">{p.title}</Link>)}
           </nav>

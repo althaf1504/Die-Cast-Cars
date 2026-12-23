@@ -55,7 +55,7 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
 
   if (!ready) return <h1 className="shout">Checkout</h1>;
   if (!items.length && !busy) {
-    return <div className="grid justify-items-start gap-4"><h1 className="shout">Your garage is empty</h1><Link href="/shop" className="btn">See every model</Link></div>;
+    return <div className="grid justify-items-start gap-4"><h1 className="shout">Your cart is empty</h1><Link href="/shop" className="btn">See every model</Link></div>;
   }
 
   const readPin = ({ target }: React.FormEvent<HTMLFormElement>) => {

@@ -3,7 +3,9 @@ import { accentOf } from "@shared/format";
 import { Photo } from "@shared/photo";
 import type { GarageCar } from "@/lib/types";
 
-function Bay({ car: c }: { car: GarageCar }) {
+const BAYS = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5";
+
+function Bay({ car: c, note = "Missing from your set" }: { car: GarageCar; note?: string }) {
   const mine = c.quantity > 0;
   return (
     <li className="group relative grid content-start gap-2" style={{ "--accent": accentOf(c.accent) } as React.CSSProperties}>
@@ -15,7 +17,7 @@ function Bay({ car: c }: { car: GarageCar }) {
       </div>
       <p className="leading-snug">
         {c.on_sale ? <Link href={`/product/${c.slug}`} className="font-bold after:absolute after:inset-0 hover:underline">{c.name}</Link> : <strong>{c.name}</strong>}
-        {!mine && <span className="hint block">Missing from your set</span>}
+        {!mine && <span className="hint block">{note}</span>}
       </p>
     </li>
   );
@@ -27,15 +29,6 @@ export function Garage({ cars }: { cars: GarageCar[] }) {
   for (const c of cars) shelves.set(c.series.toLowerCase(), [...(shelves.get(c.series.toLowerCase()) ?? []), c]);
   const sets = [...shelves].filter(([key]) => key).sort(([a], [b]) => a.localeCompare(b));
   const loose = shelves.get("");
-  if (!cars.length) {
-    return (
-      <div className="panel flex flex-wrap items-center gap-6">
-        <div className="relative h-20 w-44"><Photo src="/art/gt-side.webp" alt="" sizes="176px" className="object-contain opacity-35 grayscale" /></div>
-        <p className="max-w-prose">Your garage is empty for now. Every car you buy parks here once it is delivered.</p>
-      </div>
-    );
-  }
-  const bays = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5";
   return (
     <div className="grid gap-10">
       {sets.map(([key, all]) => {
@@ -46,11 +39,14 @@ export function Garage({ cars }: { cars: GarageCar[] }) {
               <h3 className="text-xl!">{all[0].series}</h3>
               <p className={have === all.length ? "flag" : "font-bold"}>{have === all.length ? "Full set" : `${have} of ${all.length} parked`}</p>
             </div>
-            <ul className={bays}>{all.map((c) => <Bay key={c.id} car={c} />)}</ul>
+            <ul className={BAYS}>{all.map((c) => <Bay key={c.id} car={c} />)}</ul>
           </section>
         );
       })}
-      {loose && <section className="grid gap-4">{sets.length > 0 && <h3 className="text-xl!">Everything else</h3>}<ul className={bays}>{loose.map((c) => <Bay key={c.id} car={c} />)}</ul></section>}
+      {loose && <section className="grid gap-4">{sets.length > 0 && <h3 className="text-xl!">Everything else</h3>}<ul className={BAYS}>{loose.map((c) => <Bay key={c.id} car={c} />)}</ul></section>}
     </div>
   );
 }
+
+/** A garage with nothing in it yet: empty bays, drawn with cars that are on sale. */
+export const EmptyGarage = ({ cars }: { cars: GarageCar[] }) => <ul className={BAYS}>{cars.map((c) => <Bay key={c.id} car={c} note="Empty bay" />)}</ul>;

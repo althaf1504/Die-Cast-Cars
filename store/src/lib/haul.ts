@@ -1,10 +1,10 @@
 /* A vintage car fetches the model a shopper opens and brings it to the model's page.
 
-   pickUp() runs where the model was clicked. The page is opened only once the car has driven off, so there is
-   a second in which another click simply takes over. deliver() runs on the page that opened.
-   Only transforms and opacity move, every piece is taken away again, and nothing here blocks a click. */
+   pickUp() runs where the model was clicked, while the page is already opening. deliver() runs on the page that
+   opened, as soon as the car has left. The page can be used all along: only transforms and opacity move, every
+   piece is taken away again, nothing here blocks a click, and a new click replaces the ride before it. */
 
-const SECOND = 1000;
+const SECOND = 1000, PICK_UP = 520, DELIVERY = 1150;
 const BODY = "/art/vintage-body.webp", WHEEL = "/art/vintage-wheel.webp";
 // Where things are on the picture of the car, as shares of its width or height.
 const CAR = { ratio: 387 / 960, wheels: [0.2092, 0.8227], axle: 0.767, wheel: 0.183, road: 0.99, deckX: 0.222, deckY: 0.375, load: 0.47 };
@@ -12,27 +12,14 @@ const BRAKE = "cubic-bezier(0.15, 0.8, 0.3, 1)", LAUNCH = "cubic-bezier(0.6, 0, 
 
 type Box = { x: number; y: number; width: number; height: number };
 type Load = { picture: HTMLCanvasElement | HTMLImageElement; ratio: number; plain: boolean; floor: number };
-type Trip = { href: string; load: Load; stage: "leaving" | "opening" | "arriving"; stop: AbortController };
+type Trip = { href: string; load: Load; since: number; stage: "leaving" | "arriving"; stop: AbortController };
 let trip: Trip | null = null;
 
-/** The car makes this many trips in a visit; after that models open at once. */
-const TRIPS = 3, KEY = "vintage-trips";
-let made = 0;
-// The tab remembers the count through a reload. A browser that blocks storage counts until the next reload.
-const tripsMade = () => {
-  try { return Math.max(made, Number(sessionStorage.getItem(KEY))); } catch { return made; }
-};
-const countTrip = () => {
-  made = tripsMade() + 1;
-  try { sessionStorage.setItem(KEY, String(made)); } catch {}
-};
-
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const parked = () => calm() || tripsMade() >= TRIPS;
 
 /** Fetches the car's pictures ahead of the first click. */
 export function warmUp() {
-  if (!parked()) for (const src of [BODY, WHEEL]) new Image().src = src;
+  if (!calm()) for (const src of [BODY, WHEEL]) new Image().src = src;
 }
 
 function endTrip() {
@@ -43,7 +30,7 @@ function endTrip() {
 function begin(href: string, load: Load) {
   endTrip();
   const stop = new AbortController(), { signal } = stop;
-  trip = { href, load, stage: "leaving", stop };
+  trip = { href, load, since: performance.now(), stage: "leaving", stop };
   // Anything else the shopper does wins over the animation.
   addEventListener("click", (e) => {
     const used = e.target instanceof Element && e.target.closest<HTMLElement>("a, button, summary, input, select");
@@ -53,13 +40,10 @@ function begin(href: string, load: Load) {
   return trip;
 }
 
-/** The part of an <img> its picture really covers. */
+/** Where the whole picture sits in its frame. The frame is measured, not the <img>, which may be swelling under the mouse. */
 function pictureBox(img: HTMLImageElement, ratio: number): Box {
-  const box = img.getBoundingClientRect(), style = getComputedStyle(img);
-  const pad = parseFloat(style.paddingLeft) * (box.width / (img.offsetWidth || 1));
-  const w = box.width - pad * 2, h = box.height - pad * 2;
-  if (style.objectFit === "cover") return { x: box.x, y: box.y, width: w, height: h };
-  const width = Math.min(w, h * ratio), height = width / ratio;
+  const box = (img.closest(".stage") ?? img).getBoundingClientRect(), pad = parseFloat(getComputedStyle(img).paddingLeft) || 0;
+  const width = Math.min(box.width - pad * 2, (box.height - pad * 2) * ratio), height = width / ratio;
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
 }
 
@@ -117,7 +101,7 @@ function vintage(width: number, road: number, signal: AbortSignal) {
   /** The springs give when the model lands on the deck. */
   const dip = (delay: number) => body.animate([{ transform: "none" }, { transform: "translateY(2.5%) rotate(-0.8deg)" }, { transform: "none" }], { duration: 260, delay, easing: "ease-out" });
   const deck = (x: number, { ratio, plain, floor }: Load): Box => {
-    const w = plain ? width * CAR.load : Math.min(width * 0.32, width * 0.26 * ratio), h = w / ratio;
+    const w = plain ? width * CAR.load : Math.min(width * 0.42, width * 0.3 * ratio), h = w / ratio;
     return { x: x + width * CAR.deckX - w / 2, y: top + height * CAR.deckY - h * floor, width: w, height: h };
   };
   return { car, drive, dip, deck };
@@ -127,10 +111,11 @@ function vintage(width: number, road: number, signal: AbortSignal) {
 function model({ picture, ratio, plain }: Load, largest: number, signal: AbortSignal) {
   const el = piece("canvas", `${FIXED}width:${largest}px;height:${largest / ratio}px;transform-origin:0 0;transform:translate(-200vw,0);${plain ? "" : "border-radius:14px"}`, signal) as HTMLCanvasElement;
   const [width, height] = picture instanceof HTMLImageElement ? [picture.naturalWidth, picture.naturalHeight] : [picture.width, picture.height];
-  const w = Math.min(width, height * ratio), h = w / ratio;
-  el.width = Math.round(w);
-  el.height = Math.round(h);
-  el.getContext("2d")!.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h, 0, 0, el.width, el.height);
+  // The canvas never needs more dots than the screen shows.
+  const scale = Math.min(1, (largest * Math.min(devicePixelRatio, 2)) / width);
+  el.width = Math.round(width * scale);
+  el.height = Math.round(height * scale);
+  el.getContext("2d")!.drawImage(picture, 0, 0, el.width, el.height);
   const at = (b: Box, turn = 0) => `translate(${b.x}px, ${b.y}px) scale(${b.width / largest}) rotate(${turn}deg)`;
   return { el, at };
 }
@@ -151,17 +136,14 @@ const hide = (el: Element, signal: AbortSignal) => {
 };
 const moved = (b: Box, x: number, y = 0): Box => ({ ...b, x: b.x + x, y: b.y + y });
 
-/** Starts a trip and returns true, or returns false when the page should simply open. */
-export function pickUp(img: HTMLImageElement | null, plain: boolean, href: string, open: () => void) {
-  // A second click on the same car means "just open it".
-  const impatient = trip?.href === href && trip.stage === "leaving";
-  if (impatient || !img?.naturalWidth || parked()) {
+/** Sends the car to a model that was clicked. Returns false when the shopper prefers no motion or there is no photo. */
+export function pickUp(img: HTMLImageElement | null, plain: boolean, href: string) {
+  if (trip?.href === href && trip.stage === "leaving") return true; // clicked twice: this ride is already on its way
+  if (!img?.naturalWidth || calm()) {
     endTrip();
     return false;
   }
-  let ratio = img.naturalWidth / img.naturalHeight;
-  const from = pictureBox(img, ratio);
-  if (!plain) ratio = from.width / from.height;
+  const ratio = img.naturalWidth / img.naturalHeight, from = pictureBox(img, ratio);
   const load: Load = { ratio, plain, ...(plain ? cutOut(img) : { picture: img, floor: 1 }) };
   const { stop: { signal } } = begin(href, load);
 
@@ -169,7 +151,7 @@ export function pickUp(img: HTMLImageElement | null, plain: boolean, href: strin
   const road = Math.min(Math.max(from.y + from.height * 1.02, width * CAR.ratio + 20), innerHeight - 6);
   const { drive, dip, deck } = vintage(width, road, signal);
   const stopAt = from.x + from.width / 2 - width * CAR.deckX, gone = Math.max(innerWidth, stopAt + width) + 60;
-  drive([[0, -width - 40, BRAKE], [0.4, stopAt], [0.6, stopAt, LAUNCH], [1, gone]], { duration: SECOND });
+  drive([[0, -width - 40, BRAKE], [0.4, stopAt], [0.6, stopAt, LAUNCH], [1, gone]], { duration: PICK_UP });
   const { el: cargo, at } = model(load, from.width, signal);
   const seat = deck(stopAt, load);
   cargo.animate([
@@ -178,24 +160,17 @@ export function pickUp(img: HTMLImageElement | null, plain: boolean, href: strin
     { offset: 0.52, transform: at(seat) },
     { offset: 0.6, transform: at(seat), easing: LAUNCH },
     { offset: 1, transform: at(moved(seat, gone - stopAt)) },
-  ], { duration: SECOND, fill: "both" });
-  dip(0.5 * SECOND);
-  dust(stopAt + width * 0.15, road, 0.62 * SECOND, signal);
+  ], { duration: PICK_UP, fill: "both" });
+  dip(0.5 * PICK_UP);
+  dust(stopAt + width * 0.15, road, 0.62 * PICK_UP, signal);
   hide(img.closest(".stage") ? img.parentElement! : img, signal);
 
-  const mine = trip!;
   const later = (ms: number, work: () => void) => {
     const timer = setTimeout(work, ms);
     signal.addEventListener("abort", () => clearTimeout(timer));
   };
-  later(SECOND, () => {
-    mine.stage = "opening";
-    countTrip(); // only here, so a ride the shopper cut short does not use one up
-    open();
-  });
   // On a slow connection the car keeps driving along the bottom until the page is here.
-  later(SECOND + 350, () => {
-    if (mine.stage !== "opening") return;
+  later(PICK_UP + 350, () => {
     const w = Math.min(width, 340), slow = vintage(w, innerHeight - 8, signal), lap = { duration: 1700, iterations: Infinity };
     slow.drive([[0, -w], [1, innerWidth]], lap);
     const small = model(load, w * CAR.load, signal), rest = slow.deck(-w, load);
@@ -207,9 +182,16 @@ export function pickUp(img: HTMLImageElement | null, plain: boolean, href: strin
 
 /** Called by a product page as it appears. `photo` holds the picture the model turns into. */
 export function deliver(photo: HTMLElement, href: string) {
-  if (trip?.href !== href || trip.stage !== "opening") return;
-  const { load } = trip, { stop: { signal } } = begin(href, load);
-  trip.stage = "arriving";
+  if (trip?.href !== href || trip.stage !== "leaving") return;
+  const { load, since, stop } = trip;
+  hide(photo, stop.signal);
+  const timer = setTimeout(() => unload(photo, href, load), Math.max(0, PICK_UP - (performance.now() - since)));
+  stop.signal.addEventListener("abort", () => clearTimeout(timer));
+}
+
+function unload(photo: HTMLElement, href: string, load: Load) {
+  const mine = begin(href, load), { stop: { signal } } = mine;
+  mine.stage = "arriving";
   hide(photo, signal);
   // The page scrolls to its top after this, so measure on the next frame.
   requestAnimationFrame(() => {
@@ -220,10 +202,10 @@ export function deliver(photo: HTMLElement, href: string) {
     const width = Math.min(stage.width * 0.95, 780), road = Math.min(stage.bottom - 10, innerHeight - 6);
     const { drive, dip, deck } = vintage(width, road, signal);
     const stopAt = to.x + to.width / 2 - width * CAR.deckX * 1.35, start = -width - 40, gone = Math.max(innerWidth, stopAt + width) + 60;
-    const duration = 1350;
+    const duration = DELIVERY;
     drive([[0, start, BRAKE], [0.4, stopAt], [0.5, stopAt, LAUNCH], [0.86, gone], [1, gone]], { duration });
     const { el: cargo, at } = model(load, to.width, signal), seat = deck(stopAt, load);
-    const unload = cargo.animate([
+    const unloading = cargo.animate([
       { offset: 0, transform: at(moved(seat, start - stopAt)), easing: BRAKE },
       { offset: 0.4, transform: at(seat) },
       { offset: 0.46, transform: at(seat), easing: LIFT },
@@ -233,7 +215,7 @@ export function deliver(photo: HTMLElement, href: string) {
     dip(0.44 * duration);
     dust(stopAt + width * 0.15, road, 0.52 * duration, signal);
     // Hand over once the page's own, sharper photo is ready.
-    Promise.all([unload.finished, Promise.race([img.decode(), new Promise((done) => setTimeout(done, 4 * SECOND))]).catch(() => {})])
+    Promise.all([unloading.finished, Promise.race([img.decode(), new Promise((done) => setTimeout(done, 4 * SECOND))]).catch(() => {})])
       .then(() => { if (!signal.aborted) endTrip(); }, () => {});
   });
 }
