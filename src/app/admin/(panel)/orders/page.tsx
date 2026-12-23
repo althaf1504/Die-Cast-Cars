@@ -33,7 +33,7 @@ export default async function Orders({ searchParams }: PageProps<"/admin/orders"
         <form className="flex items-end gap-2"><label className="field">Find an order<input name="q" type="search" defaultValue={q} placeholder="Number, name, email or phone" className="input sm:w-72!" /></label><button className="btn btn-plain">Find</button></form>
       </div>
       <nav aria-label="Filter orders" className="flex flex-wrap gap-x-5 gap-y-2">
-        {TABS.map(([value, label]) => <Link key={label} href={value ? link({ status: value }) : "/admin/orders"} aria-current={status === value ? "page" : undefined} className={status === value ? "border-b-4 border-paint font-bold" : "hover:underline"}>{label}</Link>)}
+        {TABS.map(([value, label]) => <Link key={label} href={value ? link({ status: value }) : "/admin/orders"} aria-current={status === value ? "page" : undefined} className={status === value ? "border-b-4 border-sun font-bold" : "hover:underline"}>{label}</Link>)}
       </nav>
       {orders.length === 0 ? <p>No orders here.</p> : (
         <div className="panel overflow-x-auto p-0!">

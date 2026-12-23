@@ -7,8 +7,8 @@ export function Totals({ t }: { t: { subtotal: number; discount: number; deliver
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 tabular-nums">
       {rows.map(([k, v]) => <div key={k} className="contents"><dt>{k}</dt><dd className="text-right">{v}</dd></div>)}
-      <dt className="border-t-2 border-tarmac pt-2 text-lg font-extrabold">Total</dt>
-      <dd className="border-t-2 border-tarmac pt-2 text-right text-lg font-extrabold">{money(t.total)}</dd>
+      <dt className="border-t-2 border-ink pt-2 text-lg font-extrabold">Total</dt>
+      <dd className="border-t-2 border-ink pt-2 text-right text-lg font-extrabold">{money(t.total)}</dd>
     </dl>
   );
 }

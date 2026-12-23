@@ -7,7 +7,7 @@ export type Quote = {
   coupon_code: string | null; delivery_method_id: number; delivery_name: string; min_days: number; max_days: number;
 };
 export type OrderView = {
-  number: string; token: string; status: string; payment_status: string;
+  number: string; token: string; status: string; payment_status: string; saved: boolean;
   customer_name: string; email: string; phone: string;
   address_line1: string; address_line2: string; city: string; state: string; postal_code: string;
   subtotal: number; discount: number; delivery_fee: number; total: number; coupon_code: string | null;
@@ -19,4 +19,8 @@ export type OrderView = {
     review: { rating: number; title: string; body: string } | null;
   }[];
   events: { status: string | null; note: string; at: string }[];
+};
+export type MyOrder = {
+  number: string; token: string; status: string; payment_status: string; total: number; created_at: string;
+  items: { name: string; image_url: string | null; quantity: number }[];
 };

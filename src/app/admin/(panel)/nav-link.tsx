@@ -6,7 +6,7 @@ export function NavLink({ href, children }: { href: string; children: React.Reac
   const path = usePathname();
   const here = href === "/admin" ? path === href : path.startsWith(href);
   return (
-    <Link href={href} aria-current={here ? "page" : undefined} className={`shrink-0 rounded-sm px-3 pb-1.5 pt-2 font-semibold ${here ? "bg-paint text-tarmac" : "hover:underline"}`}>
+    <Link href={href} aria-current={here ? "page" : undefined} className={`shrink-0 rounded-sm px-3 pb-1.5 pt-2 font-semibold ${here ? "bg-sun text-ink" : "hover:underline"}`}>
       {children}
     </Link>
   );

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { money } from "@/lib/format";
+import { LOW_STOCK, money } from "@/lib/format";
 import { paymentProvider } from "@/lib/payments";
 import { adminDb } from "@/lib/supabase/session";
 
@@ -13,7 +13,7 @@ export default async function Today() {
     db.from("orders").select("id", count).in("status", ["confirmed", "processing"]),
     db.from("orders").select("id", count).eq("payment_status", "refund_due"),
     db.from("items_needed").select("units_to_buy").gt("units_to_buy", 0),
-    db.from("products").select("id, name, stock").eq("status", "active").eq("sell_without_stock", false).lte("stock", 3).order("stock").limit(10),
+    db.from("products").select("id, name, stock").eq("status", "active").eq("sell_without_stock", false).lt("stock", LOW_STOCK).order("stock").limit(12),
     db.rpc("sales_since", { p_since: since.toISOString() }).single(),
     db.from("product_sales").select("*").order("units", { ascending: false }).limit(5),
   ]);
@@ -29,7 +29,7 @@ export default async function Today() {
     <div className="grid gap-10">
       <AutoRefresh seconds={30} />
       <h1>Today</h1>
-      {!paymentProvider() && <p className="panel border-l-8 border-paint">Checkout is closed. It opens once the Razorpay keys are added to the site’s settings on Vercel.</p>}
+      {!paymentProvider() && <p className="panel border-l-8 border-sun">Checkout is closed. It opens once the Razorpay keys are added to the site’s settings on Vercel.</p>}
       <ul className="grid gap-3">
         {jobs.map((j) => (
           <li key={j.href}><Link href={j.href} className="text-xl hover:underline"><strong className="mr-2 inline-block min-w-10 text-3xl tabular-nums">{j.n}</strong>{j.n === 1 ? j.one : j.many}</Link></li>
@@ -48,11 +48,12 @@ export default async function Today() {
           )}
         </section>
         <section className="grid content-start gap-3">
-          <h2>Running low</h2>
+          <h2>Below {LOW_STOCK} left</h2>
           {low.data!.length === 0 ? <p>Nothing is running low.</p> : (
             <table className="table panel"><thead><tr><th>Product</th><th className="num">Left</th></tr></thead>
-              <tbody>{low.data!.map((p) => <tr key={p.id}><td><Link className="link" href={`/admin/products/${p.id}`}>{p.name}</Link></td><td className="num">{p.stock}</td></tr>)}</tbody></table>
+              <tbody>{low.data!.map((p) => <tr key={p.id}><td><Link className="link" href={`/admin/products/${p.id}`}>{p.name}</Link></td><td className="num">{p.stock || <strong className="text-stop">Sold out</strong>}</td></tr>)}</tbody></table>
           )}
+          {low.data!.length > 0 && <p><Link className="link" href="/admin/products?low=1">Update quantities</Link></p>}
         </section>
       </div>
     </div>

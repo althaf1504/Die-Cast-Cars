@@ -12,7 +12,7 @@ function PolicyForm({ p }: { p?: Tables<"policies"> }) {
       <label className="field">Title<input name="title" className="input" required defaultValue={p?.title} /></label>
       <label className="field">Text<textarea name="body" className="input min-h-80!" defaultValue={p?.body} /></label>
       <label className="field max-w-40">Place in the footer<input name="position" inputMode="numeric" className="input" defaultValue={p?.position ?? 0} /></label>
-      <label className="flex items-center gap-2"><input type="checkbox" name="published" defaultChecked={p?.published} className="size-4 accent-enamel" />Published</label>
+      <label className="flex items-center gap-2"><input type="checkbox" name="published" defaultChecked={p?.published} className="size-4 accent-volt" />Published</label>
     </ActionForm>
   );
 }

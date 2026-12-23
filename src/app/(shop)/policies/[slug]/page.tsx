@@ -16,7 +16,7 @@ export default async function PolicyPage({ params }: PageProps<"/policies/[slug]
   if (!policy) notFound();
   return (
     <article className="grid max-w-prose gap-5">
-      <h1>{policy.title}</h1>
+      <h1 className="shout">{policy.title}</h1>
       <div className="whitespace-pre-line leading-relaxed">{policy.body}</div>
       <p className="hint">Last updated {date(policy.updated_at)}</p>
     </article>

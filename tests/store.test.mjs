@@ -55,17 +55,19 @@ const row = (placed) => ok(admin.from("orders").select("*, order_items(*)").eq("
 const stockOf = async (p) => (await ok(admin.from("products").select("stock").eq("id", p.id).single())).stock;
 const move = (o, status, extra = {}) => admin.rpc("admin_update_order", { p_id: o.id, p_status: status, ...extra });
 
+const ids = {};
 before(async () => {
   for (const [client, name] of [[admin, "owner"], [stranger, "stranger"]]) {
     const email = `${name}-${run}@example.com`;
-    if (name === "owner") sql(`insert into private.admin_emails values ('${email}')`);
     const password = randomUUID();
-    await ok(server.auth.admin.createUser({ email, password, email_confirm: true }));
+    const { user } = await ok(server.auth.admin.createUser({ email, password, email_confirm: true }));
+    ids[name] = user.id;
+    if (name === "owner") sql(`insert into private.admins (user_id) values ('${user.id}')`);
     await ok(client.auth.signInWithPassword({ email, password }));
   }
 });
 
-test("only listed emails become admins", async () => {
+test("only listed logins are admins", async () => {
   assert.equal(await ok(admin.rpc("is_admin")), true);
   assert.equal(await ok(stranger.rpc("is_admin")), false);
   assert.equal(await ok(shopper.rpc("is_admin")), false);
@@ -100,13 +102,47 @@ test("drafts stay hidden and cannot be bought", async () => {
   await fails(shopper.rpc("quote_order", { p: { items: [{ product_id: p.id, quantity: 1 }] } }), /no longer on sale/);
 });
 
-test("offers apply only inside their dates", async () => {
+test("discounts from 0 to 100% apply only inside their dates, in whole rupees", async () => {
   const day = 864e5, at = (d) => new Date(Date.now() + d * day).toISOString();
-  const live = await product({ sale_price: 40000, sale_starts_at: at(-1), sale_ends_at: at(1) });
-  const over = await product({ sale_price: 40000, sale_ends_at: at(-1) });
-  const soon = await product({ sale_price: 40000, sale_starts_at: at(1) });
-  const prices = await ok(shopper.from("products").select("id, current_price").in("id", [live.id, over.id, soon.id]).order("id"));
-  assert.deepEqual(prices.map((x) => x.current_price), [40000, 50000, 50000]);
+  const cases = [
+    [{ discount_percent: 20 }, 40000],
+    [{ discount_percent: 0 }, 50000],
+    [{ discount_percent: 100 }, 0],
+    [{ price: 49999, discount_percent: 15 }, 42500],
+    [{ price: 160, discount_percent: 1 }, 160],
+    [{ price: 49950 }, 49950],
+    [{ discount_percent: 20, sale_starts_at: at(-1), sale_ends_at: at(1) }, 40000],
+    [{ discount_percent: 20, sale_ends_at: at(-1) }, 50000],
+    [{ discount_percent: 20, sale_starts_at: at(1) }, 50000],
+  ];
+  for (const [values, expected] of cases) {
+    const p = await product(values);
+    const { current_price } = await ok(shopper.from("products").select("current_price").eq("id", p.id).single());
+    assert.equal(current_price, expected, JSON.stringify(values));
+  }
+  for (const discount_percent of [-1, 101]) {
+    await fails(admin.from("products").insert({ slug: `x-${randomUUID()}`, sku: randomUUID(), name: "x", price: 100, discount_percent }), /discount_percent/);
+  }
+});
+
+test("an order with nothing to pay is confirmed at once and owes no refund", async () => {
+  const free = await ok(admin.from("coupons").insert({ code: `F${run.toUpperCase()}`, kind: "free_delivery" }).select().single());
+  const p = await product({ discount_percent: 100 });
+  const placed = await ok(order([[p, 1]], { coupon_code: free.code }));
+  assert.equal(placed.total, 0);
+  const o = await row(placed);
+  assert.deepEqual([o.status, o.payment_status], ["confirmed", "paid"]);
+  await ok(move(o, "cancelled"));
+  assert.equal((await row(placed)).payment_status, "void");
+  assert.equal(await stockOf(p), 5);
+});
+
+test("a video never becomes an item's picture", async () => {
+  const p = await product();
+  await ok(admin.from("product_images").insert([
+    { product_id: p.id, url: "/a.mp4", kind: "video", position: 0 }, { product_id: p.id, url: "/a.webp", kind: "image", position: 1 }]));
+  const q = await ok(shopper.rpc("quote_order", { p: { items: [{ product_id: p.id, quantity: 1 }] } }));
+  assert.equal(q.items[0].image_url, "/a.webp");
 });
 
 test("bad quantities and altered totals are refused", async () => {
@@ -216,4 +252,46 @@ test("orders are found only with the matching email", async () => {
   const placed = await ok(order([[await product(), 1]]));
   assert.equal(await ok(shopper.rpc("find_order", { p_number: placed.number.toLowerCase(), p_email: `ASHA-${run}@example.com` })), placed.token);
   assert.equal(await ok(shopper.rpc("find_order", { p_number: placed.number, p_email: "other@example.com" })), null);
+});
+
+test("customers see only their own details, addresses and orders", async () => {
+  const email = `customer-${run}@example.com`, password = randomUUID();
+  const customer = createClient(env.API_URL, env.PUBLISHABLE_KEY, opts);
+  const { user } = await ok(server.auth.admin.createUser({ email, password, email_confirm: true }));
+  await ok(customer.auth.signInWithPassword({ email, password }));
+
+  await ok(customer.from("profiles").insert({ user_id: user.id, name: "Ravi", phone: "+919812345678" }));
+  const home = { name: "Ravi", phone: "+919812345678", address_line1: "4 Park Street", city: "Kolkata", state: "West Bengal", postal_code: "700016" };
+  const a = await ok(customer.from("addresses").insert({ ...home, is_default: true }).select().single());
+  const b = await ok(customer.from("addresses").insert(home).select().single());
+  await ok(customer.rpc("set_default_address", { p_id: b.id }));
+  assert.deepEqual((await ok(customer.from("addresses").select("id").eq("is_default", true))).map((x) => x.id), [b.id]);
+
+  // someone else can neither read them, change them, nor add to them
+  for (const client of [stranger, shopper]) {
+    for (const table of ["profiles", "addresses"]) assert.deepEqual((await client.from(table).select()).data ?? [], [], table);
+    await client.from("addresses").update({ city: "Hacked" }).eq("id", a.id);
+    await client.from("addresses").delete().eq("id", a.id);
+    await fails(client.from("addresses").insert({ ...home, user_id: user.id }));
+    await fails(client.from("profiles").insert({ user_id: user.id }));
+  }
+  await fails(customer.from("addresses").update({ user_id: ids.stranger }).eq("id", a.id));
+  assert.equal((await ok(customer.from("addresses").select().eq("id", a.id).single())).city, "Kolkata");
+  for (let i = 0; i < 8; i++) await ok(customer.from("addresses").insert(home));
+  await fails(customer.from("addresses").insert(home), /up to 10/);
+
+  // an order placed while signed in, and a guest order saved later with its private link
+  const mine = await ok(order([[await product(), 1]], { user_id: user.id }));
+  const guest = await ok(order([[await product(), 1]]));
+  assert.deepEqual((await ok(customer.rpc("my_orders"))).map((o) => o.number), [mine.number]);
+  await fails(shopper.rpc("claim_order", { p_token: guest.token }));
+  await fails(customer.rpc("claim_order", { p_token: randomUUID() }), /another account/);
+  await ok(customer.rpc("claim_order", { p_token: guest.token }));
+  await fails(stranger.rpc("claim_order", { p_token: guest.token }), /another account/);
+  const list = await ok(customer.rpc("my_orders"));
+  assert.deepEqual(list.map((o) => o.number).sort(), [mine.number, guest.number].sort());
+  assert.equal("admin_note" in list[0], false);
+  assert.deepEqual(await ok(stranger.rpc("my_orders")), []);
+  assert.deepEqual((await customer.from("orders").select()).data ?? [], []);
+  await fails(shopper.rpc("my_orders"));
 });

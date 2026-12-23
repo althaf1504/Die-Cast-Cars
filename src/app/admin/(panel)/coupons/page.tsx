@@ -34,7 +34,7 @@ function CouponForm({ c }: { c?: Coupon }) {
       <span className="hidden sm:block" />
       <label className="field">Total uses allowed<input name="usage_limit" inputMode="numeric" className="input" defaultValue={c?.usage_limit ?? ""} /><small>Blank means no limit.</small></label>
       <label className="field">Uses per customer<input name="per_customer_limit" inputMode="numeric" className="input" defaultValue={c?.per_customer_limit ?? ""} /><small>Blank means no limit.</small></label>
-      <label className="flex items-center gap-2 self-center"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} className="size-4 accent-enamel" />Turned on</label>
+      <label className="flex items-center gap-2 self-center"><input type="checkbox" name="active" defaultChecked={c?.active ?? true} className="size-4 accent-volt" />Turned on</label>
     </ActionForm>
   );
 }

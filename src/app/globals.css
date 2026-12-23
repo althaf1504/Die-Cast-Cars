@@ -1,67 +1,180 @@
 @import "tailwindcss";
-@import "@fontsource-variable/overpass";
+@import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource-variable/archivo/standard-italic.css";
 
-/* The shop floor is a car park: concrete, tarmac and painted bay lines. */
+/* Everything leans forward: wide italic type, slanted buttons and wipes, on an orange toy track.
+   Each product brings its own colour through --accent. */
 @theme {
-  --font-sans: "Overpass Variable", system-ui, sans-serif;
-  --color-concrete: #e4e8e9;
-  --color-concrete-dark: #cdd4d6;
-  --color-tarmac: #2c3236;
-  --color-tarmac-soft: #566067;
-  --color-paint: #f7b500;
-  --color-enamel: #0b4fa8;
-  --color-enamel-dark: #083c80;
-  --color-brake: #b3211a;
-  --color-go: #17693d;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-paper: #f3f6ff;
+  --color-line: #d5dbf2;
+  --color-ink: #14123a;
+  --color-ink-soft: #55547a;
+  --color-flame: #ff5a1f;
+  --color-volt: #1f3bff;
+  --color-volt-dark: #1428c4;
+  --color-sun: #ffd400;
+  --color-stop: #c4122f;
+  --color-go: #0c7a43;
+  --ease-launch: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
-  body { background: var(--color-concrete); color: var(--color-tarmac); }
-  h1, h2, h3 { font-weight: 800; line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--color-paper); color: var(--color-ink); overflow-x: clip; }
+  h1, h2, h3 { font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
   h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.75rem); }
   h2 { font-size: 1.4rem; }
-  h3 { font-size: 1.1rem; }
-  :focus-visible { outline: 3px solid var(--color-enamel); outline-offset: 2px; }
+  h3 { font-size: 1.05rem; }
+  :focus-visible { outline: 3px solid var(--color-volt); outline-offset: 3px; }
   button, [role="button"], summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: 0.55; }
+  ::selection { background: var(--color-sun); color: var(--color-ink); }
 }
 
 @layer components {
-  /* A parking bay: painted on three sides, open at the front. */
-  .bay {
-    border: 5px solid var(--color-paint);
-    border-bottom: 0;
-    position: relative;
-  }
-  /* Neighbouring bays share one painted line. */
-  .bays { display: grid; column-gap: 0; row-gap: 2.5rem; padding-left: 5px; }
-  .bays .bay { margin-left: -5px; }
-  .car { mix-blend-mode: multiply; object-fit: contain; }
+  /* Loud type, for the storefront only. */
+  .shout { font-weight: 900; font-stretch: 125%; font-style: italic; line-height: 0.95; letter-spacing: -0.03em; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-    min-height: 2.75rem; padding: 0.35rem 1.25rem 0.25rem; border-radius: 4px; font-weight: 700;
-    background: var(--color-enamel); color: white; text-align: center;
+    min-height: 3rem; padding: 0.4rem 1.5rem; border-radius: 6px; font-weight: 800; text-align: center;
+    color: var(--color-ink); transform: skewX(-8deg);
+    background: linear-gradient(100deg, var(--color-sun) 50%, var(--btn, var(--color-flame)) 50.2%) 100% 0 / 220% 100%;
+    transition: background-position 0.35s var(--ease-launch), transform 0.2s, box-shadow 0.2s;
   }
-  .btn:hover:not(:disabled) { background: var(--color-enamel-dark); }
-  .btn-plain { background: transparent; color: var(--color-tarmac); box-shadow: inset 0 0 0 2px var(--color-tarmac); }
-  .btn-plain:hover:not(:disabled) { background: var(--color-tarmac); color: white; }
-  .btn-danger { background: var(--color-brake); }
-  .btn-danger:hover:not(:disabled) { background: #8c1812; }
+  .btn:hover:not(:disabled) { background-position: 0 0; }
+  .btn:active:not(:disabled) { transform: skewX(-8deg) translateX(4px) scale(0.98); }
+  .btn-plain { --btn: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+  .btn-plain:hover:not(:disabled) { color: var(--color-ink); }
+  .btn-danger { background: var(--color-stop); color: white; }
+  .btn-danger:hover:not(:disabled) { background: #97102a; }
+  .manage .btn { transform: none; min-height: 2.75rem; }
 
-  .field { display: grid; gap: 0.25rem; font-weight: 600; font-size: 0.95rem; align-content: start; }
-  .field small, .hint { font-weight: 400; font-size: 0.875rem; color: var(--color-tarmac-soft); }
+  .field { display: grid; gap: 0.3rem; font-weight: 650; font-size: 0.95rem; align-content: start; }
+  .field small, .hint { font-weight: 400; font-size: 0.875rem; color: var(--color-ink-soft); }
   .input {
-    width: 100%; min-height: 2.75rem; padding: 0.45rem 0.7rem 0.35rem; font-weight: 400; font-size: 1rem;
-    background: white; border: 1px solid #8b959b; border-radius: 4px; color: var(--color-tarmac);
+    width: 100%; min-height: 2.9rem; padding: 0.4rem 0.8rem; font-weight: 450; font-size: 1rem;
+    background: white; border: 2px solid #8d92b8; border-radius: 6px; color: var(--color-ink);
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  textarea.input { min-height: 7rem; line-height: 1.5; }
-  .panel { background: white; border-radius: 4px; padding: 1.25rem; }
-  .link { color: var(--color-enamel); text-decoration: underline; text-underline-offset: 3px; }
-  .link:hover { color: var(--color-enamel-dark); }
-  .error { color: var(--color-brake); font-weight: 600; }
+  .input:focus { outline: none; border-color: var(--color-volt); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-volt) 22%, transparent); }
+  textarea.input { min-height: 7rem; line-height: 1.5; padding-block: 0.6rem; }
+  .panel { background: white; border-radius: 10px; padding: 1.25rem; }
+  .link { color: var(--color-volt); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+  .link:hover { color: var(--color-volt-dark); text-decoration-color: var(--color-flame); }
+  .error { color: var(--color-stop); font-weight: 650; }
   .table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-  .table th { text-align: left; font-weight: 600; color: var(--color-tarmac-soft); padding: 0.5rem 0.75rem; }
-  .table td { padding: 0.7rem 0.75rem; border-top: 1px solid var(--color-concrete-dark); vertical-align: top; }
+  .table th { text-align: left; font-weight: 600; color: var(--color-ink-soft); padding: 0.6rem 0.75rem; }
+  .table td { padding: 0.7rem 0.75rem; border-top: 1px solid var(--color-line); vertical-align: top; }
   .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+
+  /* A slanted flag for discounts and stock notes. */
+  .flag {
+    display: inline-block; padding: 0.15rem 0.7rem; border-radius: 4px; transform: skewX(-8deg);
+    font-weight: 800; line-height: 1.5; background: var(--color-sun); color: var(--color-ink);
+  }
+
+  /* The lit stand a product sits on. White in the middle keeps the paint true to the photo. */
+  .stage {
+    position: relative; isolation: isolate; overflow: hidden;
+    background: radial-gradient(ellipse 62% 58% at 50% 54%, white 35%, color-mix(in oklab, var(--accent) 45%, white) 72%, var(--accent) 118%);
+  }
+  .photo-plain { object-fit: contain; mix-blend-mode: multiply; }
+  .photo-full { object-fit: cover; }
+
+  /* Pages sit in a column unless they open with something full width. */
+  .page:not(:has(> .full)) { width: 100%; max-width: 80rem; margin-inline: auto; padding: 2.5rem 1rem; }
+
+  /* Following a link shows the page from its very top, header included. */
+  .page > * { scroll-margin-top: 20rem; }
+  .page [id] { scroll-margin-top: 8rem; }
+
+  /* ---- product cards ---- */
+  .card { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .card .stage { aspect-ratio: 5 / 4; border-radius: 14px; background: color-mix(in oklab, var(--accent) 16%, white); transition: border-radius 0.35s; }
+  .card .stage::before {
+    content: ""; position: absolute; inset: 0 -20%; z-index: -1; transform: translateX(-125%) skewX(-12deg);
+    background: radial-gradient(ellipse 45% 48% at 50% 54%, white 30%, color-mix(in oklab, var(--accent) 45%, white) 72%, var(--accent) 118%);
+    transition: transform 0.55s var(--ease-launch);
+  }
+  .card .shot { position: absolute; inset: 0; transition: opacity 0.35s, transform 0.6s var(--ease-launch); }
+  .card .shot-2 { opacity: 0; }
+  .card .shot.photo-shot { mix-blend-mode: multiply; }
+  @media (hover: hover) {
+    .card:hover .stage::before { transform: translateX(0) skewX(-12deg); }
+    .card:hover .shot-1 { transform: scale(1.07) translateX(2%); }
+    .card:hover .has-second .shot-1 { opacity: 0; transform: translateX(14%); }
+    .card:hover .has-second .shot-2 { opacity: 1; transform: scale(1.07); }
+    .card .has-second .shot-2 { transform: translateX(-14%); }
+  }
+  .card:focus-within .stage::before { transform: translateX(0) skewX(-12deg); }
+
+  /* ---- home page lanes ---- */
+  .lanes { display: flex; gap: 0.6rem; height: 26rem; }
+  .lane {
+    position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; isolation: isolate; border-radius: 10px; transform: skewX(-8deg);
+    background: linear-gradient(to top, var(--accent) 12%, color-mix(in oklab, var(--accent) 38%, white) 62%, white);
+    transition: flex-grow 0.6s var(--ease-launch);
+  }
+  .lane-car { position: absolute; inset: 0 -10% 16%; transform: skewX(8deg) scale(1.02); mix-blend-mode: multiply; transition: transform 0.6s var(--ease-launch); }
+  .lane:hover, .lane:focus-visible { flex-grow: 2.1; }
+  .lane:hover .lane-car, .lane:focus-visible .lane-car { transform: skewX(8deg) scale(1.12) translateX(3%); }
+  @media (max-width: 767px) {
+    .lanes { flex-direction: column; height: auto; }
+    .lane { flex: none; height: 8.5rem; background: linear-gradient(to left, white 12%, color-mix(in oklab, var(--accent) 38%, white) 50%, var(--accent)); }
+    .lane-car { inset: 0 0 0 42%; }
+  }
+
+  /* ---- hero ---- */
+  .hero-layer { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 62% at 68% 52%, white 30%, color-mix(in oklab, var(--accent) 50%, white) 66%, var(--accent) 105%); }
+  .hero-layer.on { animation: wipe 0.85s var(--ease-launch) both; }
+  .hero-car { position: absolute; mix-blend-mode: multiply; }
+  .hero-car.on { animation: arrive 1s var(--ease-launch) both; }
+  .hero-car.off { animation: depart 0.45s cubic-bezier(0.6, 0, 1, 0.5) both; }
+  .hero-words > * { animation: words 0.7s var(--ease-launch) both; }
+  .hero-words > :nth-child(2) { animation-delay: 0.08s; }
+  .hero-words > :nth-child(3) { animation-delay: 0.16s; }
+  .hero-words > :nth-child(4) { animation-delay: 0.24s; }
+  .streaks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .streaks i { position: absolute; height: 4px; width: 34%; border-radius: 4px; background: white; opacity: 0; animation: streak 0.6s ease-in both; }
+  @media (max-width: 1023px) {
+    .hero-layer { background: radial-gradient(ellipse 72% 30% at 50% 28%, white 30%, color-mix(in oklab, var(--accent) 50%, white) 70%, var(--accent) 120%); }
+  }
+  .timer { transform-origin: left; animation: timer linear both; }
+
+  .bump { animation: bump 0.45s var(--ease-launch); }
+  .pop { animation: pop 0.4s var(--ease-launch) both; }
+  .roll-in { animation: roll-in 1.4s var(--ease-launch) both; }
+}
+
+@keyframes wipe { from { clip-path: polygon(100% 0, 130% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 130% 0, 100% 100%, -30% 100%); } }
+@keyframes arrive { from { transform: translateX(75vw) skewX(10deg); } 65% { transform: translateX(-1.5%) skewX(-3deg); } to { transform: none; } }
+@keyframes depart { to { transform: translateX(-130vw) skewX(12deg); } }
+@keyframes words { from { opacity: 0; transform: translateX(3rem) skewX(-10deg); } }
+@keyframes streak { from { transform: translateX(130vw); opacity: 0.9; } to { transform: translateX(-60vw); opacity: 0.2; } }
+@keyframes timer { from { transform: scaleX(0); } }
+@keyframes bump { 35% { transform: scale(1.35) rotate(-8deg); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.7) skewX(-8deg); } }
+@keyframes roll-in { from { left: 0; } }
+@keyframes drive-in { from { transform: translateX(-55%); opacity: 0; } }
+
+/* Cars roll into their bays as they scroll into view. */
+@supports (animation-timeline: view()) {
+  .card .shot-1 .roller, .lane .roller { animation: drive-in linear both; animation-timeline: view(); animation-range: entry 10% cover 28%; }
+}
+
+::view-transition { pointer-events: none; }
+::view-transition-group(.morph) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+::view-transition-group(site-header) { animation: none; z-index: 100; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0s !important; animation-delay: 0s !important; animation-timeline: auto !important; transition-duration: 0s !important;
+  }
+  .streaks { display: none; }
 }

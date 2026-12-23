@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categories": {
+            "addresses": {
+                  Row: {
+                    "address_line1": string,"address_line2": string,"city": string,"created_at": string,"id": number,"is_default": boolean,"label": string,"name": string,"phone": string,"postal_code": string,"state": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_line1": string,"address_line2"?: string,"city": string,"created_at"?: string,"id"?: never,"is_default"?: boolean,"label"?: string,"name": string,"phone": string,"postal_code": string,"state": string,"user_id"?: string
+                  }
+                  Update: {
+                    "address_line1"?: string,"address_line2"?: string,"city"?: string,"created_at"?: string,"id"?: never,"is_default"?: boolean,"label"?: string,"name"?: string,"phone"?: string,"postal_code"?: string,"state"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"categories": {
                   Row: {
                     "id": number,"name": string,"position": number,"slug": string
                   }
@@ -113,14 +127,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "access_token": string,"address_line1": string,"address_line2": string,"admin_note": string,"city": string,"country": string,"coupon_code": string | null,"coupon_id": number | null,"courier": string,"created_at": string,"customer_name": string,"delivered_at": string | null,"delivery_fee": number,"delivery_max_days": number,"delivery_min_days": number,"delivery_name": string,"discount": number,"email": string,"id": number,"idempotency_key": string,"number": string,"payment_status": string,"phone": string,"postal_code": string,"state": string,"status": string,"subtotal": number,"total": number | null,"tracking_number": string,"tracking_url": string,"updated_at": string
+                    "access_token": string,"address_line1": string,"address_line2": string,"admin_note": string,"city": string,"country": string,"coupon_code": string | null,"coupon_id": number | null,"courier": string,"created_at": string,"customer_name": string,"delivered_at": string | null,"delivery_fee": number,"delivery_max_days": number,"delivery_min_days": number,"delivery_name": string,"discount": number,"email": string,"id": number,"idempotency_key": string,"number": string,"payment_status": string,"phone": string,"postal_code": string,"state": string,"status": string,"subtotal": number,"total": number | null,"tracking_number": string,"tracking_url": string,"updated_at": string,"user_id": string | null,"whatsapp_ok": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_token"?: string,"address_line1": string,"address_line2"?: string,"admin_note"?: string,"city": string,"country"?: string,"coupon_code"?: string | null,"coupon_id"?: number | null,"courier"?: string,"created_at"?: string,"customer_name": string,"delivered_at"?: string | null,"delivery_fee": number,"delivery_max_days": number,"delivery_min_days": number,"delivery_name": string,"discount"?: number,"email": string,"id"?: never,"idempotency_key": string,"number": string,"payment_status"?: string,"phone": string,"postal_code": string,"state": string,"status": string,"subtotal": number,"total"?: never,"tracking_number"?: string,"tracking_url"?: string,"updated_at"?: string
+                    "access_token"?: string,"address_line1": string,"address_line2"?: string,"admin_note"?: string,"city": string,"country"?: string,"coupon_code"?: string | null,"coupon_id"?: number | null,"courier"?: string,"created_at"?: string,"customer_name": string,"delivered_at"?: string | null,"delivery_fee": number,"delivery_max_days": number,"delivery_min_days": number,"delivery_name": string,"discount"?: number,"email": string,"id"?: never,"idempotency_key": string,"number": string,"payment_status"?: string,"phone": string,"postal_code": string,"state": string,"status": string,"subtotal": number,"total"?: never,"tracking_number"?: string,"tracking_url"?: string,"updated_at"?: string,"user_id"?: string | null,"whatsapp_ok"?: boolean
                   }
                   Update: {
-                    "access_token"?: string,"address_line1"?: string,"address_line2"?: string,"admin_note"?: string,"city"?: string,"country"?: string,"coupon_code"?: string | null,"coupon_id"?: number | null,"courier"?: string,"created_at"?: string,"customer_name"?: string,"delivered_at"?: string | null,"delivery_fee"?: number,"delivery_max_days"?: number,"delivery_min_days"?: number,"delivery_name"?: string,"discount"?: number,"email"?: string,"id"?: never,"idempotency_key"?: string,"number"?: string,"payment_status"?: string,"phone"?: string,"postal_code"?: string,"state"?: string,"status"?: string,"subtotal"?: number,"total"?: never,"tracking_number"?: string,"tracking_url"?: string,"updated_at"?: string
+                    "access_token"?: string,"address_line1"?: string,"address_line2"?: string,"admin_note"?: string,"city"?: string,"country"?: string,"coupon_code"?: string | null,"coupon_id"?: number | null,"courier"?: string,"created_at"?: string,"customer_name"?: string,"delivered_at"?: string | null,"delivery_fee"?: number,"delivery_max_days"?: number,"delivery_min_days"?: number,"delivery_name"?: string,"discount"?: number,"email"?: string,"id"?: never,"idempotency_key"?: string,"number"?: string,"payment_status"?: string,"phone"?: string,"postal_code"?: string,"state"?: string,"status"?: string,"subtotal"?: number,"total"?: never,"tracking_number"?: string,"tracking_url"?: string,"updated_at"?: string,"user_id"?: string | null,"whatsapp_ok"?: boolean
                   }
                   Relationships: [
                     {
@@ -167,14 +181,14 @@ isOneToOne: true
                   ]
                 },"product_images": {
                   Row: {
-                    "alt": string,"id": number,"position": number,"product_id": number,"url": string
+                    "alt": string,"id": number,"kind": string,"plain": boolean,"position": number,"product_id": number,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alt"?: string,"id"?: never,"position"?: number,"product_id": number,"url": string
+                    "alt"?: string,"id"?: never,"kind"?: string,"plain"?: boolean,"position"?: number,"product_id": number,"url": string
                   }
                   Update: {
-                    "alt"?: string,"id"?: never,"position"?: number,"product_id"?: number,"url"?: string
+                    "alt"?: string,"id"?: never,"kind"?: string,"plain"?: boolean,"position"?: number,"product_id"?: number,"url"?: string
                   }
                   Relationships: [
                     {
@@ -207,14 +221,14 @@ isOneToOne: true
                   ]
                 },"products": {
                   Row: {
-                    "brand": string,"category_id": number | null,"created_at": string,"description": string,"featured": boolean,"id": number,"name": string,"price": number,"sale_ends_at": string | null,"sale_price": number | null,"sale_starts_at": string | null,"scale": string,"search": string | null,"sell_without_stock": boolean,"sku": string,"slug": string,"status": string,"stock": number,"updated_at": string,"current_price": number | null
+                    "accent": string,"brand": string,"category_id": number | null,"created_at": string,"description": string,"discount_percent": number,"featured": boolean,"id": number,"name": string,"price": number,"sale_ends_at": string | null,"sale_starts_at": string | null,"scale": string,"search": string | null,"sell_without_stock": boolean,"sku": string,"slug": string,"status": string,"stock": number,"updated_at": string,"current_price": number | null
                   }
                   ComputedFields: "current_price"
                   Insert: {
-                    "brand"?: string,"category_id"?: number | null,"created_at"?: string,"description"?: string,"featured"?: boolean,"id"?: never,"name": string,"price": number,"sale_ends_at"?: string | null,"sale_price"?: number | null,"sale_starts_at"?: string | null,"scale"?: string,"search"?: never,"sell_without_stock"?: boolean,"sku": string,"slug": string,"status"?: string,"stock"?: number,"updated_at"?: string
+                    "accent"?: string,"brand"?: string,"category_id"?: number | null,"created_at"?: string,"description"?: string,"discount_percent"?: number,"featured"?: boolean,"id"?: never,"name": string,"price": number,"sale_ends_at"?: string | null,"sale_starts_at"?: string | null,"scale"?: string,"search"?: never,"sell_without_stock"?: boolean,"sku": string,"slug": string,"status"?: string,"stock"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "brand"?: string,"category_id"?: number | null,"created_at"?: string,"description"?: string,"featured"?: boolean,"id"?: never,"name"?: string,"price"?: number,"sale_ends_at"?: string | null,"sale_price"?: number | null,"sale_starts_at"?: string | null,"scale"?: string,"search"?: never,"sell_without_stock"?: boolean,"sku"?: string,"slug"?: string,"status"?: string,"stock"?: number,"updated_at"?: string
+                    "accent"?: string,"brand"?: string,"category_id"?: number | null,"created_at"?: string,"description"?: string,"discount_percent"?: number,"featured"?: boolean,"id"?: never,"name"?: string,"price"?: number,"sale_ends_at"?: string | null,"sale_starts_at"?: string | null,"scale"?: string,"search"?: never,"sell_without_stock"?: boolean,"sku"?: string,"slug"?: string,"status"?: string,"stock"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -224,6 +238,20 @@ isOneToOne: false
       referencedRelation: "categories"
       referencedColumns: ["id"]
     }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "name": string,"phone": string,"updated_at": string,"user_id": string,"whatsapp_ok": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "name"?: string,"phone"?: string,"updated_at"?: string,"user_id": string,"whatsapp_ok"?: boolean
+                  }
+                  Update: {
+                    "name"?: string,"phone"?: string,"updated_at"?: string,"user_id"?: string,"whatsapp_ok"?: boolean
+                  }
+                  Relationships: [
+                    
                   ]
                 },"reviews": {
                   Row: {
@@ -325,6 +353,9 @@ isOneToOne: false
 "admin_update_order":
 { Args: { "p_courier"?: string,"p_id": number,"p_note"?: string,"p_restock"?: boolean,"p_status": string,"p_tracking_number"?: string,"p_tracking_url"?: string }; Returns: undefined
                            },
+"claim_order":
+{ Args: { "p_token": string }; Returns: undefined
+                           },
 "confirm_payment":
 { Args: { "p_amount": number,"p_payment_id": string,"p_provider": string,"p_provider_order_id": string }; Returns: string
                            },
@@ -340,6 +371,9 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"my_orders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "place_order":
 { Args: { "p": Json }; Returns: Json
                            },
@@ -350,6 +384,9 @@ isOneToOne: false
 { Args: { "p_since": string }; Returns: {
               "orders": number,"revenue": number
             }[]
+                           },
+"set_default_address":
+{ Args: { "p_id": number }; Returns: undefined
                            },
 "start_payment":
 { Args: { "p_amount": number,"p_provider": string,"p_provider_order_id": string,"p_token": string }; Returns: undefined

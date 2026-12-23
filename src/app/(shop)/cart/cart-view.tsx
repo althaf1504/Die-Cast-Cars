@@ -12,11 +12,12 @@ export function CartView() {
   const { items, coupon } = useCart();
   const { quote, error, loading } = useQuote();
   const [code, setCode] = useState("");
-  if (!ready) return <h1>Your cart</h1>;
+  if (!ready) return <h1 className="shout">Your cart</h1>;
   if (!items.length) {
     return (
-      <div className="grid justify-items-start gap-4">
-        <h1>Your cart is empty</h1>
+      <div className="grid justify-items-center gap-5 py-10 text-center">
+        <div className="relative h-36 w-full max-w-sm"><Photo src="/art/toy-side.webp" alt="" sizes="24rem" className="roll-in object-contain" /></div>
+        <h1 className="shout">Your garage is empty</h1>
         <Link href="/shop" className="btn">See every model</Link>
       </div>
     );
@@ -25,11 +26,11 @@ export function CartView() {
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
       <div className="grid content-start gap-5">
-        <h1>Your cart</h1>
-        <ul className="grid gap-px bg-concrete-dark">
+        <h1 className="shout">Your cart</h1>
+        <ul className="grid gap-px overflow-hidden rounded-[10px] bg-line">
           {items.map((i) => (
             <li key={i.id} className="flex gap-4 bg-white p-4">
-              <div className="relative h-20 w-28 shrink-0"><Photo src={i.image} alt="" sizes="112px" className="car absolute inset-0 h-full w-full text-xs" /></div>
+              <div className="relative h-20 w-28 shrink-0"><Photo src={i.image} alt="" sizes="112px" className="object-contain text-xs" /></div>
               <div className="grid grow content-between gap-2">
                 <div className="flex flex-wrap justify-between gap-x-4">
                   <Link href={`/product/${i.slug}`} className="font-bold hover:underline">{i.name}</Link>

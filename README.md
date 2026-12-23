@@ -5,8 +5,8 @@ Next.js on Vercel, Supabase for the database, logins and photos, Razorpay for pa
 
 ## What it does
 
-- **Store:** catalogue, search, offers, cart, coupons, checkout, order tracking, and reviews from people whose order was delivered.
-- **Admin:** orders and delivery steps, the buying list (what paid orders need from suppliers), products and photos, coupons, delivery options, reviews, policy pages, settings.
+- **Store:** catalogue, search, percentage discounts, cart, coupons, checkout, order tracking, customer accounts (details, addresses, past orders), and reviews from people whose order was delivered.
+- **Admin:** orders and delivery steps, the buying list (what paid orders need from suppliers), products with photos and videos, quick stock and discount edits, WhatsApp messages, coupons, delivery options, reviews, policy pages, settings.
 
 ## Run it on your computer
 
@@ -24,17 +24,28 @@ npm run dev
 
 ## Who can manage the store
 
-Add the person's email to `private.admin_emails`, then create their login in Supabase under Authentication > Users:
+Create their login in Supabase under Authentication > Users, copy its user id, then run:
 
 ```sql
-insert into private.admin_emails (email) values ('someone@example.com');
+insert into private.admins (user_id) values ('<user id>');
 ```
 
-To remove someone, delete them from both `private.admin_emails` and `private.admins`.
+Being an admin depends on the id, never on an email address, because shoppers can also create logins. To remove someone, delete their row.
+
+## Customer accounts
+
+Shoppers sign up with an email and password, or check out as a guest and save the order to an account later.
+
+- **Emails:** Supabase's built-in mail service only writes to your own team. Until you add your own mail service (Authentication > Emails > SMTP), turn off "Confirm email" so people can sign up. Password reset emails need the mail service too.
+- **Links:** set the site's address under Authentication > URL Configuration, and allow `https://<your-site>/auth/callback**` as a redirect.
+
+## WhatsApp
+
+An order's admin page opens WhatsApp with a message written for its current step, and you press send. The wording is in `src/lib/whatsapp.ts`, ready to be reused if messages are later sent automatically through the WhatsApp Business Platform. `orders.whatsapp_ok` records who agreed to receive them.
 
 ## How the money is kept safe
 
-- Prices, offers, coupons and stock are worked out in the database (`private.quote`, `private.place_order`). Figures from the browser are never trusted.
+- Prices, discounts, coupons and stock are worked out in the database (`private.quote`, `private.place_order`). Figures from the browser are never trusted.
 - An unpaid order holds its stock for 30 minutes, then lets it go.
 - A payment counts only after its signature and amount are checked. The webhook at `/api/webhooks/razorpay` confirms it even if the customer closes the page.
 - To use another payment company, write one file like `src/lib/payments/razorpay.ts`, return it from `src/lib/payments/index.ts`, and change `src/lib/payments/browser.ts`.

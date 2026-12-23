@@ -13,7 +13,7 @@ export function ReviewForm({ token, itemId, item, name }: { token: string; itemI
           <div className="flex flex-wrap gap-x-5 gap-y-1">
             {LABELS.map((label, i) => (
               <label key={label} className="flex min-h-9 items-center gap-1.5">
-                <input type="radio" name="rating" value={i + 1} required className="size-4 accent-enamel" />{i + 1} {label}
+                <input type="radio" name="rating" value={i + 1} required className="size-4 accent-volt" />{i + 1} {label}
               </label>
             ))}
           </div>

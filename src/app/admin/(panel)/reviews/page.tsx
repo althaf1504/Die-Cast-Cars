@@ -23,7 +23,7 @@ export default async function Reviews() {
           {r.body && <p className="whitespace-pre-line">{r.body}</p>}
           <ActionForm action={saveReview.bind(null, r.id)} submit="Save" plain>
             <label className="field">Your public reply<textarea name="reply" className="input min-h-20!" defaultValue={r.reply} maxLength={3000} /></label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="hidden" defaultChecked={r.status === "hidden"} className="size-4 accent-enamel" />Hide this review</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="hidden" defaultChecked={r.status === "hidden"} className="size-4 accent-volt" />Hide this review</label>
           </ActionForm>
         </article>
       ))}

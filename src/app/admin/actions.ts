@@ -29,8 +29,7 @@ const slugify = (value: string) =>
 class Invalid extends Error {}
 type DbError = { code?: string; message: string } | null;
 const RULES: Record<string, string> = {
-  sale_below_price: "The offer price must be lower than the usual price.",
-  sale_window: "The offer must end after it starts.",
+  sale_window: "The discount must end after it starts.",
   products_sku_key: "Another product already uses that item code.",
   coupons_code_key: "That coupon code already exists.",
   coupons_code_check: "Coupon codes use 3 to 30 letters, numbers, dashes or underscores.",
@@ -59,6 +58,11 @@ async function run(work: () => Promise<unknown>): Promise<FormState> {
   }
   revalidatePath("/", "layout");
   return { done: true };
+}
+function percent(form: FormData) {
+  const value = whole(form, "discount_percent") ?? 0;
+  if (value > 100) throw new Invalid("A discount is between 0 and 100 percent.");
+  return value;
 }
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
@@ -90,10 +94,11 @@ export async function saveProduct(id: number | null, _: FormState, form: FormDat
       name, price,
       sku: text(form, "sku") || `P-${randomBytes(3).toString("hex").toUpperCase()}`,
       brand: text(form, "brand"), scale: text(form, "scale"), description: text(form, "description"),
-      category_id: whole(form, "category_id"), sale_price: paise(form, "sale_price"),
+      category_id: whole(form, "category_id"), discount_percent: percent(form),
       sale_starts_at: fromLocalInput(text(form, "sale_starts_at")), sale_ends_at: fromLocalInput(text(form, "sale_ends_at")),
       sell_without_stock: flag(form, "sell_without_stock"), featured: flag(form, "featured"),
       status: text(form, "status") || "draft",
+      ...(form.has("accent") && text(form, "accent") !== text(form, "accent_before") && { accent: text(form, "accent") }),
     };
     const stock = whole(form, "stock") ?? 0;
     let productId = id;
@@ -118,13 +123,40 @@ export async function saveProduct(id: number | null, _: FormState, form: FormDat
   return result;
 }
 
-export async function addPhoto(productId: number, path: string): Promise<FormState> {
+/** `before` is what the owner was looking at. If an order has changed it since, nothing is overwritten. */
+export async function setStock(id: number, before: number, to: number): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    if (!Number.isInteger(to) || to < 0 || to > 999999) throw new Invalid("Enter a whole number.");
+    const { data, error } = await db.from("products").update({ stock: to }).eq("id", id).eq("stock", before).select("id");
+    check(error);
+    if (!data?.length) {
+      revalidatePath("/admin/products");
+      throw new Invalid("An order just changed this number. Check it and try again.");
+    }
+  });
+}
+export async function applyDiscount(_: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const ids = form.getAll("product").map(Number).filter(Number.isSafeInteger);
+    if (!ids.length) throw new Invalid("Tick at least one product.");
+    if (!text(form, "discount_percent")) throw new Invalid("Enter a discount from 0 to 100.");
+    // A discount set here starts now and runs until it is changed.
+    check((await db.from("products").update({ discount_percent: percent(form), sale_starts_at: null, sale_ends_at: null }).in("id", ids)).error);
+  });
+}
+
+type NewMedia = { path: string; kind: "image" | "video"; plain?: boolean; accent?: string };
+export async function addMedia(productId: number, { path, kind, plain, accent }: NewMedia): Promise<FormState> {
   const db = await adminDb();
   return run(async () => {
     const { data: last } = await db.from("product_images").select("position").eq("product_id", productId)
       .order("position", { ascending: false }).limit(1).maybeSingle();
-    const { publicUrl } = db.storage.from("product-images").getPublicUrl(path).data;
-    check((await db.from("product_images").insert({ product_id: productId, url: publicUrl, position: (last?.position ?? -1) + 1 })).error);
+    const { publicUrl } = db.storage.from(kind === "video" ? "product-videos" : "product-images").getPublicUrl(path).data;
+    check((await db.from("product_images").insert({ product_id: productId, url: publicUrl, kind, plain: plain === true, position: (last?.position ?? -1) + 1 })).error);
+    // The first photo decides the colour the store lights up in, unless one is already set.
+    if (accent) check((await db.from("products").update({ accent }).eq("id", productId).eq("accent", "")).error);
   });
 }
 export async function describePhoto(id: number, _: FormState, form: FormData): Promise<FormState> {

@@ -3,10 +3,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSettings } from "@/lib/catalog";
-import { STATES } from "@/lib/india";
+import { Address } from "@/lib/details";
 import { paymentProvider } from "@/lib/payments";
 import { publicDb } from "@/lib/supabase/public";
 import { secretDb } from "@/lib/supabase/secret";
+import { sessionDb } from "@/lib/supabase/session";
 import type { Quote } from "@/lib/types";
 
 /** The database words these messages for shoppers. Anything else is a fault to log, not to show. */
@@ -29,20 +30,13 @@ export async function getQuote(input: z.input<typeof Basket>): Promise<{ quote?:
   return error ? { error: shopperMessage(error) } : { quote: data as Quote };
 }
 
-const Details = z.object({
-  name: z.string().trim().min(2, "Enter your full name").max(120),
+const Details = Address.extend({
   email: z.email("Enter a valid email address").max(254),
-  phone: z.string().transform((v) => v.replace(/[\s()-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, ""))
-    .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number")).transform((v) => `+91${v}`),
-  address_line1: z.string().trim().min(3, "Enter your house number and street").max(200),
-  address_line2: z.string().trim().max(200),
-  city: z.string().trim().min(1, "Enter your city").max(100),
-  state: z.enum(STATES, "Choose your state"),
-  postal_code: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code"),
+  whatsapp_ok: z.literal("on").optional().transform(Boolean),
 });
-const Order = Basket.extend({ idempotency_key: z.uuid(), expected_total: z.int().positive() });
+const Order = Basket.extend({ idempotency_key: z.uuid(), expected_total: z.int().nonnegative() });
 
-export type CheckoutResult = { token?: string; error?: string; fields?: Partial<Record<keyof z.input<typeof Details>, string>> };
+export type CheckoutResult = { token?: string; total?: number; error?: string; fields?: Partial<Record<keyof z.input<typeof Details>, string>> };
 
 export async function placeOrder(basket: z.input<typeof Order>, form: Record<string, string>): Promise<CheckoutResult> {
   if (!paymentProvider()) return { error: "Checkout is not open yet." };
@@ -56,8 +50,22 @@ export async function placeOrder(basket: z.input<typeof Order>, form: Record<str
   const order = Order.safeParse(basket);
   if (!order.success) return { error: "Your cart could not be read. Go back to it and try again." };
 
-  const { data, error } = await secretDb().rpc("place_order", { p: { ...order.data, ...details.data } });
-  return error ? { error: shopperMessage(error) } : { token: (data as { token: string }).token };
+  // Whose order this is comes from the login, never from the form.
+  const db = await sessionDb();
+  const { data: { user } } = await db.auth.getUser();
+  const { data, error } = await secretDb().rpc("place_order", { p: { ...order.data, ...details.data, ...(user && { user_id: user.id }) } });
+  if (error) return { error: shopperMessage(error) };
+  if (user) {
+    const { name, phone, whatsapp_ok, address_line1, address_line2, city, state, postal_code } = details.data;
+    // The order stands even if saving these for next time fails.
+    const saved = await Promise.all([
+      db.from("profiles").upsert({ user_id: user.id, name, phone, whatsapp_ok }),
+      form.save_address === "on" && db.from("addresses").insert({ name, phone, address_line1, address_line2, city, state, postal_code }),
+    ]);
+    for (const s of saved) if (s && s.error) console.error("save details", s.error);
+  }
+  const placed = data as { token: string; total: number };
+  return { token: placed.token, total: placed.total };
 }
 
 export type PaymentRequest = {

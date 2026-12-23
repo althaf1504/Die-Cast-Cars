@@ -33,3 +33,17 @@ export const PAYMENT: Record<string, string> = {
   refunded: "Refunded",
   void: "Not charged",
 };
+
+/** Below this many, shoppers see how many are left and the owner is told to restock. */
+export const LOW_STOCK = 10;
+
+const FALLBACK_ACCENT = "#1f3bff";
+export const accentOf = (accent: string) => accent || FALLBACK_ACCENT;
+/** Ink or white, whichever reads better on the colour. */
+export function inkOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(accentOf(hex).slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#14123a" : "#ffffff";
+}

@@ -8,7 +8,7 @@ export default async function ContactPage() {
   const s = await getSettings();
   return (
     <div className="grid max-w-prose gap-5">
-      <h1>Contact us</h1>
+      <h1 className="shout">Contact us</h1>
       <p>Asking about an order? Include your order number. You can also check its progress under <Link href="/track" className="link">Track order</Link>.</p>
       <dl className="grid gap-3">
         {s.support_email && <div><dt className="font-bold">Email</dt><dd><a className="link" href={`mailto:${s.support_email}`}>{s.support_email}</a></dd></div>}

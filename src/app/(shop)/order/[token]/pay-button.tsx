@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CELEBRATE } from "@/components/confetti";
 import { money } from "@/lib/format";
 import { pay } from "@/lib/payments/browser";
 
@@ -13,6 +14,7 @@ export function PayButton({ token, total }: { token: string; total: number }) {
       <p>We are holding your items for 30 minutes from when you ordered.</p>
       <button className="btn" disabled={busy} onClick={async () => {
         setBusy(true);
+        try { sessionStorage.setItem(CELEBRATE, token); } catch {}
         setError(await pay(token).catch(() => "The store could not be reached. Check your connection and try again."));
         setBusy(false);
         router.refresh();

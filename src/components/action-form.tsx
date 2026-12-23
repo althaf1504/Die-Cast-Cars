@@ -24,7 +24,7 @@ export function ActionForm({ action, submit, done = "Saved", confirm, danger, pl
       </div>
       {state.error && !pending && <p role="alert" className="error">{state.error}</p>}
       {confirm && (
-        <dialog ref={sure} className="panel m-auto max-w-md backdrop:bg-tarmac/70">
+        <dialog ref={sure} className="panel m-auto max-w-md backdrop:bg-ink/70">
           <p className="mb-5">{confirm}</p>
           <div className="flex gap-3">
             <button type="button" className={`btn ${danger ? "btn-danger" : ""}`} onClick={() => { sure.current?.close(); send(); }}>{submit}</button>

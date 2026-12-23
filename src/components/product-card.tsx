@@ -1,43 +1,68 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import type { ProductCard as Product } from "@/lib/catalog";
-import { money } from "@/lib/format";
-import { Photo } from "./photo";
+import { accentOf, LOW_STOCK, money } from "@/lib/format";
+import { QuickAdd } from "./add-to-cart";
+import { Photo, photosOf, type Media } from "./photo";
 import { Stars } from "./stars";
 
-export const mainPhoto = (p: { product_images: { url: string; alt: string; position: number }[] }) =>
-  [...p.product_images].sort((a, b) => a.position - b.position)[0];
-
+/** The usual price is struck through only while a discount is running. */
 export function Price({ price, current }: { price: number; current: number }) {
+  if (current >= price) return <strong className="tabular-nums">{money(price)}</strong>;
   return (
     <span className="tabular-nums">
-      {current < price && <span className="sr-only">Offer price </span>}
-      <strong className={current < price ? "text-brake" : ""}>{money(current)}</strong>
-      {current < price && (
-        <>
-          <span className="sr-only">, usual price </span>
-          <s className="ml-2 text-tarmac-soft">{money(price)}</s>
-        </>
-      )}
+      <span className="sr-only">Usual price </span>
+      <s className="mr-2 font-medium text-ink-soft">{money(price)}</s>
+      <span className="sr-only">, now </span>
+      <strong className="text-stop">{money(current)}</strong>
     </span>
   );
 }
 
-export function ProductCard({ product: p }: { product: Product }) {
-  const photo = mainPhoto(p);
-  const soldOut = p.stock < 1 && !p.sell_without_stock;
+export const percentOff = (price: number, current: number) => (current < price ? Math.round((1 - current / price) * 100) : 0);
+
+/** What shoppers are told about stock. Null when there is plenty. */
+export function stockNote(p: { stock: number; sell_without_stock: boolean }) {
+  if (p.sell_without_stock) return null;
+  if (p.stock < 1) return "Sold out";
+  return p.stock < LOW_STOCK ? `Only ${p.stock} left` : null;
+}
+
+const Shot = ({ photo, second }: { photo: Media | undefined; second?: boolean }) => (
+  <div className={`shot ${second ? "shot-2" : "shot-1"} ${photo?.plain ? "photo-shot" : ""}`}>
+    <div className="roller absolute inset-0">
+      <Photo src={photo?.url} alt="" sizes="(min-width: 1024px) 25vw, 50vw" className={photo ? (photo.plain ? "object-contain p-[6%]" : "photo-full") : "h-full"} />
+    </div>
+  </div>
+);
+
+/** `still` leaves out the morph into the product page, for a product that is on the page twice. */
+export function ProductCard({ product: p, still }: { product: Product; still?: boolean }) {
+  const [first, second] = photosOf(p.product_images);
+  const note = stockNote(p), soldOut = note === "Sold out", off = percentOff(p.price, p.current_price);
+  const stage = (
+    <div className={`stage ${second ? "has-second" : ""} ${soldOut ? "grayscale" : ""}`}>
+      <Shot photo={first} />
+      {second && <Shot photo={second} second />}
+    </div>
+  );
   return (
-    <article className="relative flex flex-col">
-      <div className="bay aspect-[4/3]">
-        <Photo src={photo?.url} alt="" sizes="(min-width: 1024px) 25vw, 50vw" className={`car absolute inset-0 h-full w-full p-3 sm:p-5 ${soldOut ? "opacity-40" : ""}`} />
-        {soldOut && <span className="absolute left-3 top-3 bg-tarmac px-2 pb-0.5 pt-1 text-sm font-bold text-white">Sold out</span>}
+    <article className="card" style={{ "--accent": accentOf(p.accent) } as React.CSSProperties}>
+      {still ? stage : <ViewTransition name={`car-${p.id}`} share="morph" default="none">{stage}</ViewTransition>}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex justify-between gap-1 text-xs [&_.flag]:px-2 sm:text-base">
+        {off > 0 && !soldOut ? <span className="flag">{off}% off</span> : <span />}
+        {note && <span className={`flag ${soldOut ? "bg-ink! text-white!" : "bg-white!"}`}>{note}</span>}
       </div>
-      <div className="grid gap-0.5 px-2 pt-3">
-        <h3 className="leading-snug">
+      <div className="grid grow grid-rows-[auto_1fr_auto] content-start gap-x-3 gap-y-1.5 px-1 pt-3 sm:grid-cols-[1fr_auto] sm:grid-rows-[auto_1fr]">
+        <h3 className="col-span-full leading-snug">
           <Link href={`/product/${p.slug}`} className="after:absolute after:inset-0 hover:underline">{p.name}</Link>
         </h3>
-        <p className="hint">{[p.brand, p.scale && `${p.scale} scale`].filter(Boolean).join(", ")}</p>
-        {!!p.rating?.count && <Stars value={p.rating.average!} count={p.rating.count} />}
-        <Price price={p.price} current={p.current_price} />
+        <div className="grid content-start gap-0.5">
+          <p className="hint">{[p.brand, p.scale && `${p.scale} scale`].filter(Boolean).join(", ")}</p>
+          {!!p.rating?.count && <Stars value={p.rating.average!} count={p.rating.count} />}
+          <span className="text-lg"><Price price={p.price} current={p.current_price} /></span>
+        </div>
+        {!soldOut && <QuickAdd item={{ id: p.id, slug: p.slug, name: p.name, price: p.current_price, image: first?.url ?? null }} />}
       </div>
     </article>
   );

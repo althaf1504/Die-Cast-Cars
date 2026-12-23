@@ -18,7 +18,7 @@ function DeliveryForm({ m }: { m?: Method }) {
       <label className="field">Quickest (days)<input name="min_days" inputMode="numeric" className="input" required defaultValue={m?.min_days} /></label>
       <label className="field">Longest (days)<input name="max_days" inputMode="numeric" className="input" required defaultValue={m?.max_days} /></label>
       <label className="field">Place in the list<input name="position" inputMode="numeric" className="input" defaultValue={m?.position ?? 0} /><small>The lowest number is chosen by default.</small></label>
-      <label className="flex items-center gap-2 self-center"><input type="checkbox" name="active" defaultChecked={m?.active ?? true} className="size-4 accent-enamel" />Offer this at checkout</label>
+      <label className="flex items-center gap-2 self-center"><input type="checkbox" name="active" defaultChecked={m?.active ?? true} className="size-4 accent-volt" />Offer this at checkout</label>
     </ActionForm>
   );
 }

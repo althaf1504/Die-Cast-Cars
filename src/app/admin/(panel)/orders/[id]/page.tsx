@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Totals } from "@/components/summary";
 import { dateTime, money, PAYMENT, STATUS } from "@/lib/format";
+import { getSettings } from "@/lib/catalog";
 import { adminDb } from "@/lib/supabase/session";
+import { whatsappMessage } from "@/lib/whatsapp";
 import { addOrderEvent, markRefunded, saveOrderNote, updateOrder } from "../../../actions";
+import { WhatsApp } from "./whatsapp";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -22,6 +26,9 @@ export default async function OrderAdmin({ params }: PageProps<"/admin/orders/[i
   const { data: o, error } = await db.from("orders").select("*, order_items(*), order_events(*), payments(*)").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!o) notFound();
+  const [head, { store_name }] = await Promise.all([headers(), getSettings()]);
+  const host = head.get("x-forwarded-host") ?? head.get("host");
+  const origin = `${head.get("x-forwarded-proto")?.split(",")[0] ?? "http"}://${host}`;
   const canShip = ["confirmed", "processing"].includes(o.status);
   const canCancel = canShip || o.status === "pending_payment";
   const canReturn = ["shipped", "out_for_delivery", "delivered"].includes(o.status);
@@ -38,7 +45,7 @@ export default async function OrderAdmin({ params }: PageProps<"/admin/orders/[i
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="grid content-start gap-8">
           {o.payment_status === "refund_due" && (
-            <section className="panel grid gap-3 border-l-8 border-brake">
+            <section className="panel grid gap-3 border-l-8 border-stop">
               <h2>Refund {money(o.total ?? 0)}</h2>
               <p>Send the refund from your <a className="link" href="https://dashboard.razorpay.com/app/payments" target="_blank" rel="noreferrer">Razorpay dashboard</a>{o.payments?.provider_payment_id && <>, payment <strong>{o.payments.provider_payment_id}</strong></>}. Then mark it here so the customer is told.</p>
               <ActionForm action={markRefunded.bind(null, o.id)} submit="Mark refund as sent" confirm="Only do this after sending the money in Razorpay. This button does not move any money." />
@@ -62,6 +69,7 @@ export default async function OrderAdmin({ params }: PageProps<"/admin/orders/[i
               </div>
             </section>
           )}
+          <WhatsApp key={`${o.status}${o.tracking_number}`} phone={o.phone} agreed={o.whatsapp_ok} message={whatsappMessage(o, `${origin}/order/${o.access_token}`, store_name)} />
           <section className="grid gap-3">
             <h2>Items</h2>
             <div className="panel overflow-x-auto p-0!"><table className="table">
@@ -77,7 +85,7 @@ export default async function OrderAdmin({ params }: PageProps<"/admin/orders/[i
             <ActionForm action={addOrderEvent.bind(null, o.id)} submit="Post update" done="Posted" resets>
               <label className="field">New update<input name="note" className="input" maxLength={300} placeholder="Reached the Bengaluru hub" required /></label>
             </ActionForm>
-            <ol className="grid gap-2">{events.map((e) => <li key={e.id} className="grid grid-cols-[8.5rem_1fr] gap-3"><time className="text-tarmac-soft">{dateTime(e.created_at)}</time><span>{e.status && <strong>{STATUS[e.status]}</strong>}{e.status && e.note && ": "}{e.note}</span></li>)}</ol>
+            <ol className="grid gap-2">{events.map((e) => <li key={e.id} className="grid grid-cols-[8.5rem_1fr] gap-3"><time className="text-ink-soft">{dateTime(e.created_at)}</time><span>{e.status && <strong>{STATUS[e.status]}</strong>}{e.status && e.note && ": "}{e.note}</span></li>)}</ol>
           </section>
           {(canCancel || canReturn) && (
             <details className="panel">
@@ -86,7 +94,7 @@ export default async function OrderAdmin({ params }: PageProps<"/admin/orders/[i
                 submit={canCancel ? "Cancel order" : "Mark returned"}
                 confirm={canCancel ? `This cancels the order and puts its stock back.${o.payment_status === "paid" ? " You will then need to refund the customer." : ""} It cannot be undone.` : "The order will show as returned and a refund will be due. It cannot be undone."}>
                 <label className="field">Reason, shown to the customer<input name="note" className="input" maxLength={300} /></label>
-                {canReturn && <label className="flex items-center gap-2"><input type="checkbox" name="restock" className="size-4 accent-enamel" />The items can be sold again, so add them to stock</label>}
+                {canReturn && <label className="flex items-center gap-2"><input type="checkbox" name="restock" className="size-4 accent-volt" />The items can be sold again, so add them to stock</label>}
               </ActionForm>
             </details>
           )}
