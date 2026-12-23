@@ -60,7 +60,7 @@ An order's page on the owner's site opens WhatsApp with a message written for it
 
 ## The vintage car
 
-Opening a model from a card sends a vintage car to fetch it and carry it to its page (`store/src/lib/haul.ts`). The page opens one second after the click. Until then another click takes over, and a second click on the same model opens it at once. People who ask their device for less motion go straight to the page.
+Opening a model from a card sends a vintage car to fetch it and carry it to its page (`store/src/lib/haul.ts`). The page opens one second after the click. Until then another click takes over, and a second click on the same model opens it at once. The car comes for the first three models a shopper opens in a visit (one browser tab); after that pages open at once. Change `TRIPS` in that file for another number. People who ask their device for less motion go straight to the page.
 
 ## How the money is kept safe
 

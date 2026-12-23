@@ -15,11 +15,24 @@ type Load = { picture: HTMLCanvasElement | HTMLImageElement; ratio: number; plai
 type Trip = { href: string; load: Load; stage: "leaving" | "opening" | "arriving"; stop: AbortController };
 let trip: Trip | null = null;
 
+/** The car makes this many trips in a visit; after that models open at once. */
+const TRIPS = 3, KEY = "vintage-trips";
+let made = 0;
+// The tab remembers the count through a reload. A browser that blocks storage counts until the next reload.
+const tripsMade = () => {
+  try { return Math.max(made, Number(sessionStorage.getItem(KEY))); } catch { return made; }
+};
+const countTrip = () => {
+  made = tripsMade() + 1;
+  try { sessionStorage.setItem(KEY, String(made)); } catch {}
+};
+
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const parked = () => calm() || tripsMade() >= TRIPS;
 
 /** Fetches the car's pictures ahead of the first click. */
 export function warmUp() {
-  if (!calm()) for (const src of [BODY, WHEEL]) new Image().src = src;
+  if (!parked()) for (const src of [BODY, WHEEL]) new Image().src = src;
 }
 
 function endTrip() {
@@ -142,7 +155,7 @@ const moved = (b: Box, x: number, y = 0): Box => ({ ...b, x: b.x + x, y: b.y + y
 export function pickUp(img: HTMLImageElement | null, plain: boolean, href: string, open: () => void) {
   // A second click on the same car means "just open it".
   const impatient = trip?.href === href && trip.stage === "leaving";
-  if (impatient || !img?.naturalWidth || calm()) {
+  if (impatient || !img?.naturalWidth || parked()) {
     endTrip();
     return false;
   }
@@ -177,6 +190,7 @@ export function pickUp(img: HTMLImageElement | null, plain: boolean, href: strin
   };
   later(SECOND, () => {
     mine.stage = "opening";
+    countTrip(); // only here, so a ride the shopper cut short does not use one up
     open();
   });
   // On a slow connection the car keeps driving along the bottom until the page is here.
