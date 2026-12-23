@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "@fontsource-variable/overpass";
+
+/* The shop floor is a car park: concrete, tarmac and painted bay lines. */
+@theme {
+  --font-sans: "Overpass Variable", system-ui, sans-serif;
+  --color-concrete: #e4e8e9;
+  --color-concrete-dark: #cdd4d6;
+  --color-tarmac: #2c3236;
+  --color-tarmac-soft: #566067;
+  --color-paint: #f7b500;
+  --color-enamel: #0b4fa8;
+  --color-enamel-dark: #083c80;
+  --color-brake: #b3211a;
+  --color-go: #17693d;
+}
+
+@layer base {
+  body { background: var(--color-concrete); color: var(--color-tarmac); }
+  h1, h2, h3 { font-weight: 800; line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+  h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.75rem); }
+  h2 { font-size: 1.4rem; }
+  h3 { font-size: 1.1rem; }
+  :focus-visible { outline: 3px solid var(--color-enamel); outline-offset: 2px; }
+  button, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.55; }
+}
+
+@layer components {
+  /* A parking bay: painted on three sides, open at the front. */
+  .bay {
+    border: 5px solid var(--color-paint);
+    border-bottom: 0;
+    position: relative;
+  }
+  /* Neighbouring bays share one painted line. */
+  .bays { display: grid; column-gap: 0; row-gap: 2.5rem; padding-left: 5px; }
+  .bays .bay { margin-left: -5px; }
+  .car { mix-blend-mode: multiply; object-fit: contain; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 2.75rem; padding: 0.35rem 1.25rem 0.25rem; border-radius: 4px; font-weight: 700;
+    background: var(--color-enamel); color: white; text-align: center;
+  }
+  .btn:hover:not(:disabled) { background: var(--color-enamel-dark); }
+  .btn-plain { background: transparent; color: var(--color-tarmac); box-shadow: inset 0 0 0 2px var(--color-tarmac); }
+  .btn-plain:hover:not(:disabled) { background: var(--color-tarmac); color: white; }
+  .btn-danger { background: var(--color-brake); }
+  .btn-danger:hover:not(:disabled) { background: #8c1812; }
+
+  .field { display: grid; gap: 0.25rem; font-weight: 600; font-size: 0.95rem; align-content: start; }
+  .field small, .hint { font-weight: 400; font-size: 0.875rem; color: var(--color-tarmac-soft); }
+  .input {
+    width: 100%; min-height: 2.75rem; padding: 0.45rem 0.7rem 0.35rem; font-weight: 400; font-size: 1rem;
+    background: white; border: 1px solid #8b959b; border-radius: 4px; color: var(--color-tarmac);
+  }
+  textarea.input { min-height: 7rem; line-height: 1.5; }
+  .panel { background: white; border-radius: 4px; padding: 1.25rem; }
+  .link { color: var(--color-enamel); text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--color-enamel-dark); }
+  .error { color: var(--color-brake); font-weight: 600; }
+  .table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  .table th { text-align: left; font-weight: 600; color: var(--color-tarmac-soft); padding: 0.5rem 0.75rem; }
+  .table td { padding: 0.7rem 0.75rem; border-top: 1px solid var(--color-concrete-dark); vertical-align: top; }
+  .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+}
