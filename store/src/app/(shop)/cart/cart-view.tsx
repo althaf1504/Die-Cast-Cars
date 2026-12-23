@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Photo } from "@shared/photo";
 import { Totals } from "@shared/summary";
+import { FreeDelivery } from "@/components/free-delivery";
 import { useQuote } from "@/components/use-quote";
 import { MAX_EACH, setCoupon, setQuantity, useCart, useReady } from "@/lib/cart";
 import { money } from "@shared/format";
@@ -60,7 +61,7 @@ export function CartView() {
         <div aria-live="polite" className="grid gap-4">
           {loading && <p>Working out the total…</p>}
           {error && <p className="error">{error}</p>}
-          {quote && <Totals t={quote} />}
+          {quote && <><FreeDelivery quote={quote} /><Totals t={quote} /></>}
         </div>
         {quote ? <Link href="/checkout" className="btn">Check out</Link> : <button className="btn" disabled>Check out</button>}
       </aside>

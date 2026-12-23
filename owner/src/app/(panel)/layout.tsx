@@ -5,7 +5,7 @@ import { signOut } from "@/app/actions";
 import { NavLink } from "./nav-link";
 
 const LINKS = [
-  ["/", "Today"], ["/orders", "Orders"], ["/restock", "Restock"], ["/buying", "To buy"], ["/products", "Products"],
+  ["/", "Today"], ["/orders", "Orders"], ["/restock", "Restock"], ["/waiting", "Waiting list"], ["/buying", "To buy"], ["/products", "Products"],
   ["/coupons", "Coupons"], ["/delivery", "Delivery"], ["/reviews", "Reviews"], ["/policies", "Pages"], ["/settings", "Settings"],
 ];
 

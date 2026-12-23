@@ -21,3 +21,8 @@ insert into public.product_images (product_id, url, alt, position, kind)
    where slug in ('tailfin-cruiser-red', 'trail-buggy-orange', 'mud-king-pink');
 insert into public.product_sourcing (product_id, supplier_name, supplier_url, cost)
   select id, 'Example Supplier', 'https://example.com', price * 6 / 10 from public.products;
+update public.products set series = 'Night Racers' where slug like 'night-racer-%';
+update public.products set series = 'Tailfin Cruisers' where slug like 'tailfin-cruiser-%';
+update public.products set length_mm = 452 where slug = 'trail-buggy-orange';
+update public.products set length_mm = 71 where slug = 'tailfin-cruiser-violet';
+update public.products set launch_at = date_trunc('hour', now()) + interval '2 days 5 hours' where slug = 'farm-pickup-orange';

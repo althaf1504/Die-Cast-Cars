@@ -13,6 +13,14 @@ export const date = (iso: string) =>
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: TZ });
 
+/** Counts whole days from now or from a given time, so "3 to 5 days" from Monday is "Thu, 31 Dec to Sat, 2 Jan". */
+export function arrival(min: number, max: number, from: string | number = Date.now()) {
+  const day = (n: number) => new Date(new Date(from).getTime() + n * 864e5).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
+  return min === max ? day(min) : `${day(min)} to ${day(max)}`;
+}
+/** True until the moment a launch happens. */
+export const notYet = (iso: string | null) => !!iso && new Date(iso).getTime() > Date.now();
+
 /** For <input type="datetime-local">, which has no time zone of its own. The admin works in India time. */
 export const toLocalInput = (iso: string | null) =>
   iso ? new Date(new Date(iso).getTime() + 5.5 * 36e5).toISOString().slice(0, 16) : "";

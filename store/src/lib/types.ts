@@ -4,7 +4,7 @@ export type QuoteItem = {
 };
 export type Quote = {
   items: QuoteItem[]; subtotal: number; discount: number; delivery_fee: number; total: number;
-  coupon_code: string | null; delivery_method_id: number; delivery_name: string; min_days: number; max_days: number;
+  free_above: number | null; coupon_code: string | null; delivery_method_id: number; delivery_name: string; min_days: number; max_days: number;
 };
 export type OrderView = {
   number: string; token: string; status: string; payment_status: string; saved: boolean;
@@ -23,4 +23,8 @@ export type OrderView = {
 export type MyOrder = {
   number: string; token: string; status: string; payment_status: string; total: number; created_at: string;
   items: { name: string; image_url: string | null; quantity: number }[];
+};
+export type GarageCar = {
+  id: number; name: string; slug: string; series: string; accent: string; on_sale: boolean;
+  quantity: number; since: string | null; photo: { url: string; plain: boolean } | null;
 };

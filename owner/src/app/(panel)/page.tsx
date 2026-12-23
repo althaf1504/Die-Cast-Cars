@@ -3,29 +3,33 @@ import { AutoRefresh } from "@shared/auto-refresh";
 import { money } from "@shared/format";
 import { adminDb } from "@/lib/admin";
 import { getRestock } from "@/lib/restock";
+import { getWaiting } from "@/lib/waiting";
 
 export default async function Today() {
   const db = await adminDb();
   const count = { count: "exact" as const, head: true };
   const since = new Date();
   since.setDate(since.getDate() - 30);
-  const [toShip, refunds, needed, { soldOut, low }, sales, best] = await Promise.all([
+  const [toShip, refunds, needed, { soldOut, low }, sales, best, waiting] = await Promise.all([
     db.from("orders").select("id", count).in("status", ["confirmed", "processing"]),
     db.from("orders").select("id", count).eq("payment_status", "refund_due"),
     db.from("items_needed").select("units_to_buy").gt("units_to_buy", 0),
     getRestock(),
     db.rpc("sales_since", { p_since: since.toISOString() }).single(),
     db.from("product_sales").select("*").order("units", { ascending: false }).limit(5),
+    getWaiting(),
   ]);
   const failed = [toShip, refunds, needed, sales, best].find((r) => r.error);
   if (failed?.error) throw new Error(failed.error.message);
   const toBuy = (needed.data ?? []).reduce((sum, r) => sum + (r.units_to_buy ?? 0), 0);
   const short = [...soldOut, ...low];
+  const toTell = waiting.filter((w) => w.ready).reduce((sum, w) => sum + w.people, 0);
   const jobs = [
     { n: toShip.count ?? 0, one: "order to ship", many: "orders to ship", href: "/orders?status=open" },
     { n: toBuy, one: "unit to buy from suppliers", many: "units to buy from suppliers", href: "/buying" },
     { n: soldOut.length, one: "product sold out", many: "products sold out", href: "/restock" },
     { n: low.length, one: "product running low", many: "products running low", href: "/restock" },
+    { n: toTell, one: "person to tell that a car is available", many: "people to tell that a car is available", href: "/waiting" },
     { n: refunds.count ?? 0, one: "refund to send", many: "refunds to send", href: "/orders?status=refund_due" },
   ];
   return (

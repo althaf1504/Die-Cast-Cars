@@ -8,7 +8,7 @@ import { Confetti } from "@/components/confetti";
 import { Photo } from "@shared/photo";
 import { Stars } from "@shared/stars";
 import { Totals } from "@shared/summary";
-import { date, dateTime, money, STATUS } from "@shared/format";
+import { arrival, date, dateTime, money, STATUS } from "@shared/format";
 import { publicDb } from "@/lib/supabase/public";
 import { sessionDb } from "@shared/supabase/session";
 import type { OrderView } from "@/lib/types";
@@ -52,6 +52,7 @@ export default async function OrderPage({ params }: PageProps<"/order/[token]">)
           {o.payment_status === "refund_due" && " Your refund is being arranged."}
           {o.payment_status === "refunded" && " Your refund has been sent."}
         </p>
+        {["confirmed", "processing", "shipped"].includes(o.status) && <p className="text-lg">Expected <strong>{arrival(o.min_days, o.max_days, o.created_at)}</strong></p>}
         {o.status === "pending_payment" && <PayButton token={o.token} total={o.total} />}
         {!finished && o.status !== "pending_payment" && (
           <p className="max-w-prose">Bookmark this page to follow your order. You can also find it under <Link href="/track" className="link">Track order</Link> with your order number and email.</p>

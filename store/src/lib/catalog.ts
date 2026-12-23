@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Media } from "@shared/photo";
 import { publicDb } from "./supabase/public";
 
-const CARD = "id, slug, name, brand, scale, price, current_price, stock, sell_without_stock, accent, product_images(url, alt, position, kind, plain)";
+const CARD = "id, slug, name, brand, scale, price, current_price, stock, sell_without_stock, launch_at, accent, product_images(url, alt, position, kind, plain)";
 
 function must<T>({ data, error }: { data: T; error: { message: string } | null }) {
   if (error) throw new Error(error.message);
@@ -53,7 +53,7 @@ export async function listProducts({ q, category, sort, page = 1, offers }: Filt
 
 type ProductRow = {
   id: number; slug: string; name: string; brand: string; scale: string; price: number; current_price: number;
-  stock: number; sell_without_stock: boolean; accent: string; product_images: Media[];
+  stock: number; sell_without_stock: boolean; launch_at: string | null; accent: string; product_images: Media[];
 };
 export type ProductCard = ProductRow & { rating: { average: number | null; count: number | null } | null };
 
@@ -63,6 +63,22 @@ export async function getFeatured(): Promise<ProductCard[]> {
   if (error) throw new Error(error.message);
   return withRatings(data ?? []);
 }
+
+/** The next cars to launch, soonest first. */
+export async function getDrops(): Promise<ProductCard[]> {
+  const { data, error } = await publicDb().from("products").select(CARD).eq("status", "active").gt("launch_at", new Date().toISOString())
+    .order("launch_at").limit(2).overrideTypes<ProductRow[], { merge: false }>();
+  if (error) throw new Error(error.message);
+  return withRatings(data ?? []);
+}
+
+/** The delivery option chosen by default. */
+export const getDelivery = cache(async () => {
+  const { data, error } = await publicDb().from("delivery_methods").select("name, price, free_above").eq("active", true)
+    .order("position").order("id").limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+});
 
 /** One product to stand for each category that has something to show. */
 export async function getLanes() {
@@ -76,9 +92,9 @@ export async function getLanes() {
 
 export const getProduct = cache(async (slug: string) => {
   const { data, error } = await publicDb().from("products")
-    .select(`${CARD}, description, sku, sale_ends_at, categories(name, slug)`)
+    .select(`${CARD}, description, sku, series, length_mm, sale_ends_at, categories(name, slug)`)
     .eq("slug", slug).eq("status", "active").maybeSingle()
-    .overrideTypes<ProductRow & { description: string; sku: string; sale_ends_at: string | null; categories: { name: string; slug: string } | null }, { merge: false }>();
+    .overrideTypes<ProductRow & { description: string; sku: string; series: string; length_mm: number | null; sale_ends_at: string | null; categories: { name: string; slug: string } | null }, { merge: false }>();
   if (error) throw new Error(error.message);
   return data ? (await withRatings([data]))[0] : null;
 });

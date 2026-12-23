@@ -21,6 +21,10 @@ export function whatsappMessage(o: Order, orderUrl: string, storeName: string) {
   return `Hi ${o.customer_name.split(" ")[0]}, this is ${storeName}.\n${news[o.status]}\n${orderUrl}`;
 }
 
+/** For people who asked to be told when a car can be bought. */
+export const availableMessage = (product: string, productUrl: string, storeName: string) =>
+  `Hi, this is ${storeName}.\nYou asked us to tell you about the ${product}. You can buy it now:\n${productUrl}`;
+
 /** Opens a chat with the message typed in. WhatsApp wants the number as digits only, with the country code. */
 export const whatsappLink = (phone: string, message: string) =>
   `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;

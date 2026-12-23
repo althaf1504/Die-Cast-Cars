@@ -58,6 +58,14 @@ Shoppers sign up with an email and password, or check out as a guest and save th
 
 An order's page on the owner's site opens WhatsApp with a message written for its current step, and you press send. The wording is in `owner/src/lib/whatsapp.ts`, ready to be reused if messages are later sent automatically through the WhatsApp Business Platform. `orders.whatsapp_ok` records who agreed to receive them.
 
+## Sizes, series, drops, waiting lists and delivery dates
+
+- **Actual size.** A product page draws the model beside a ₹10 coin and a hand, all to one scale. It uses the length typed on the product, or 4.5 m divided by the scale when that is blank.
+- **Series and the garage.** Products with the same series name form a set. A customer's account shows the cars that were delivered to them and the ones on sale that are missing from each set they started.
+- **Drops.** With "Goes on sale at" set, a product shows a countdown and its real stock. The database refuses to sell it earlier, and refuses to combine a drop with selling at zero stock.
+- **Waiting lists.** Shoppers leave a WhatsApp number on a sold-out car or a drop. Once it can be bought, the owner's Waiting list page opens a ready-written chat for each person. Numbers are deleted 30 days after that.
+- **Delivery dates.** `delivery_zones` holds days counted from Ahmedabad for groups of PIN codes, matched by their first digits. The owner edits them under Delivery. They start as estimates, not courier figures.
+
 ## The vintage car
 
 Opening a model from a card sends a vintage car to fetch it and carry it to its page (`store/src/lib/haul.ts`). The page opens one second after the click. Until then another click takes over, and a second click on the same model opens it at once. The car comes for the first three models a shopper opens in a visit (one browser tab); after that pages open at once. Change `TRIPS` in that file for another number. People who ask their device for less motion go straight to the page.

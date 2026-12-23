@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Countdown } from "@/components/countdown";
 import { Hero, type Slide } from "@/components/hero";
 import { Photo, photosOf } from "@shared/photo";
-import { ProductCard, stockNote } from "@/components/product-card";
+import { dropSize, ProductCard, stockNote } from "@/components/product-card";
 import { Stars } from "@shared/stars";
 import { Track } from "@/components/track";
-import { getFeatured, getLanes, getLatestReviews, listProducts, type ProductCard as Product } from "@/lib/catalog";
-import { accentOf, inkOn, money, percentOff } from "@shared/format";
+import { getDelivery, getDrops, getFeatured, getLanes, getLatestReviews, listProducts, type ProductCard as Product } from "@/lib/catalog";
+import { accentOf, dateTime, inkOn, money, percentOff } from "@shared/format";
 
 const toSlide = (p: Product): Slide => ({
   id: p.id, name: p.name, href: `/product/${p.slug}`, accent: accentOf(p.accent), ink: inkOn(p.accent),
@@ -16,14 +17,14 @@ const toSlide = (p: Product): Slide => ({
 const STEPS = [
   ["You pick it", "Pay by UPI, card or net banking."],
   ["We pack it", "You see each step on your order page."],
-  ["It rolls to your door", "Tracked with the courier, anywhere in India."],
 ];
 
 export default async function Home() {
-  const [featured, newest, offers, lanes, reviews] = await Promise.all([
-    getFeatured(), listProducts({}), listProducts({ offers: true }), getLanes(), getLatestReviews(),
+  const [featured, newest, offers, lanes, reviews, drops, delivery] = await Promise.all([
+    getFeatured(), listProducts({}), listProducts({ offers: true }), getLanes(), getLatestReviews(), getDrops(), getDelivery(),
   ]);
-  const deals = offers.products.slice(0, 4), shown = new Set(deals.map((p) => p.id));
+  const dropping = new Set(drops.map((p) => p.id));
+  const deals = offers.products.filter((p) => !dropping.has(p.id)).slice(0, 4), shown = new Set([...dropping, ...deals.map((p) => p.id)]);
   const fresh = newest.products.filter((p) => !shown.has(p.id)).slice(0, 8);
   const slides = (featured.length ? featured : newest.products.slice(0, 1)).map(toSlide);
   return (
@@ -33,6 +34,25 @@ export default async function Home() {
         <section className="grid min-h-[30rem] content-center justify-items-center gap-4 overflow-hidden bg-sun px-4 py-12 text-center">
           <div className="relative h-40 w-full max-w-md"><Photo src="/art/gt-side.webp" alt="" sizes="28rem" priority className="roll-in object-contain" /></div>
           <p className="shout text-5xl">The first cars are on their way</p>
+        </section>
+      )}
+
+      {drops.length > 0 && (
+        <section className="bg-ink text-white">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14">
+            <h2 className="shout text-4xl! sm:text-5xl!">Next to drop</h2>
+            {drops.map((p) => (
+              <article key={p.id} data-car className="group relative grid items-center gap-6 md:grid-cols-2 md:gap-12" style={{ "--accent": accentOf(p.accent) } as React.CSSProperties}>
+                <div className="stage aspect-[16/10] rounded-[20px]"><div className="absolute inset-0 mix-blend-multiply transition-transform duration-500 ease-launch group-hover:scale-105"><Photo src={photosOf(p.product_images)[0]?.url} alt="" sizes="(min-width: 768px) 45vw, 100vw" className="object-contain p-[5%]" /></div></div>
+                <div className="grid justify-items-start gap-4">
+                  <h3 className="shout text-3xl! sm:text-4xl!">{p.name}</h3>
+                  <p className="text-lg">{dateTime(p.launch_at!)}, {money(p.current_price)}{p.stock > 0 && `. ${dropSize(p.stock)}`}</p>
+                  <Countdown to={p.launch_at!} label={`Time until ${p.name} goes on sale`} />
+                  <Link href={`/product/${p.slug}`} className="btn after:absolute after:inset-0">Get a reminder</Link>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 
@@ -95,7 +115,7 @@ export default async function Home() {
           <h2 className="shout px-4 text-4xl! sm:text-5xl!">From our shelf to yours</h2>
           <div className="pt-8"><Track /></div>
           <ol className="grid gap-6 px-4 pb-14 pt-6 md:grid-cols-3">
-            {STEPS.map(([title, text]) => <li key={title}><h3 className="text-xl!">{title}</h3><p className="text-ink-soft">{text}</p></li>)}
+            {[...STEPS, ["It rolls to your door", `Tracked with the courier, anywhere in India.${delivery?.price && delivery.free_above ? ` Free on orders of ${money(delivery.free_above)} or more.` : ""}`]].map(([title, text]) => <li key={title}><h3 className="text-xl!">{title}</h3><p className="text-ink-soft">{text}</p></li>)}
           </ol>
         </div>
       </section>

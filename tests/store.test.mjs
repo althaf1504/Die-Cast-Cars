@@ -79,12 +79,13 @@ test("shoppers and ordinary logins cannot read or change private data", async ()
   const placed = await ok(order([[p, 1]]));
   const o = await row(placed);
   for (const client of [shopper, stranger]) {
-    for (const table of ["orders", "order_items", "order_events", "payments", "coupons", "product_sourcing", "items_needed", "product_sales"]) {
+    for (const table of ["orders", "order_items", "order_events", "payments", "coupons", "product_sourcing", "items_needed", "product_sales", "stock_alerts", "waiting_counts"]) {
       const { data } = await client.from(table).select("*");
       assert.deepEqual(data ?? [], [], `${table} leaked`);
     }
     await client.from("products").update({ price: 1 }).eq("id", p.id);
     await client.from("store_settings").update({ store_name: "Hacked" }).eq("id", true);
+    await client.from("delivery_zones").update({ min_days: 0 }).gt("id", 0);
     await fails(client.rpc("admin_update_order", { p_id: o.id, p_status: "cancelled" }));
     await fails(client.rpc("admin_mark_refunded", { p_id: o.id }));
     await fails(client.rpc("place_order", { p: {} }), /permission denied/);
@@ -94,6 +95,7 @@ test("shoppers and ordinary logins cannot read or change private data", async ()
   }
   assert.equal((await ok(admin.from("products").select("price").eq("id", p.id).single())).price, 50000);
   assert.notEqual((await ok(admin.from("store_settings").select().single())).store_name, "Hacked");
+  assert.deepEqual(await ok(admin.from("delivery_zones").select("id").eq("min_days", 0)), []);
 });
 
 test("drafts stay hidden and cannot be bought", async () => {
@@ -294,4 +296,98 @@ test("customers see only their own details, addresses and orders", async () => {
   assert.deepEqual(await ok(stranger.rpc("my_orders")), []);
   assert.deepEqual((await customer.from("orders").select()).data ?? [], []);
   await fails(shopper.rpc("my_orders"));
+});
+
+const quote = (items, extra = {}) => shopper.rpc("quote_order", { p: { items: items.map(([p, quantity]) => ({ product_id: p.id, quantity })), ...extra } });
+const days = (q) => [q.min_days, q.max_days];
+
+test("delivery is free from exactly ₹999, after coupons", async () => {
+  const [a, b] = [await product({ price: 99900 }), await product({ price: 99800 })];
+  const fee = (await ok(quote([[b, 1]]))).delivery_fee;
+  assert.ok(fee > 0);
+  const q = await ok(quote([[a, 1]]));
+  assert.deepEqual([q.delivery_fee, q.free_above], [0, 99900]);
+  const code = `Z${run.toUpperCase()}`;
+  await ok(admin.from("coupons").insert({ code, kind: "fixed", value: 100 }));
+  assert.equal((await ok(quote([[a, 1]], { coupon_code: code }))).delivery_fee, fee);
+});
+
+test("delivery days follow the PIN code, and the supplier's time is added only when a car must be bought", async () => {
+  const p = await product({ stock: 1, sell_without_stock: true });
+  const cases = { 380015: [2, 3], 395007: [3, 4], 560001: [4, 6], 247001: [5, 8], 781001: [7, 12], 682555: [7, 12], 682001: [4, 6] };
+  for (const [pin, expected] of Object.entries(cases)) {
+    assert.deepEqual(days(await ok(quote([[p, 1]], { postal_code: pin }))), expected, pin);
+    assert.deepEqual(days(await ok(shopper.rpc("delivery_estimate", { p_pin: pin, p_product_id: p.id }))), expected, pin);
+  }
+  assert.deepEqual(days(await ok(quote([[p, 1]]))), [2, 12], "all of India until the PIN code is known");
+  assert.equal(await ok(shopper.rpc("delivery_estimate", { p_pin: "12", p_product_id: p.id })), null);
+  await ok(admin.from("store_settings").update({ supplier_days: 5 }).eq("id", true));
+  try {
+    assert.deepEqual(days(await ok(quote([[p, 1]], { postal_code: "380015" }))), [2, 3]);
+    assert.deepEqual(days(await ok(quote([[p, 2]], { postal_code: "380015" }))), [7, 8]);
+    const placed = await ok(order([[p, 2]], { postal_code: "781001" }));
+    const o = await row(placed);
+    assert.deepEqual([o.delivery_min_days, o.delivery_max_days], [12, 17]);
+    assert.deepEqual(days(await ok(shopper.rpc("delivery_estimate", { p_pin: "380015", p_product_id: p.id }))), [7, 8]);
+  } finally {
+    await ok(admin.from("store_settings").update({ supplier_days: 0 }).eq("id", true));
+  }
+});
+
+test("a drop shows early, cannot be bought early, and never sells more than its stock", async () => {
+  const soon = await product({ launch_at: new Date(Date.now() + 36e5).toISOString() });
+  assert.equal((await ok(shopper.from("products").select("id").eq("id", soon.id))).length, 1);
+  await fails(quote([[soon, 1]]), /goes on sale on/);
+  await fails(order([[soon, 1]], { expected_total: 57900 }), /goes on sale on/);
+  await fails(admin.from("products").update({ sell_without_stock: true }).eq("id", soon.id), /launch_has_stock/);
+  await ok(admin.from("products").update({ launch_at: new Date(Date.now() - 1000).toISOString() }).eq("id", soon.id));
+  await ok(quote([[soon, 5]]));
+  await fails(quote([[soon, 6]]), /not enough stock/);
+});
+
+test("waiting lists: only for cars that cannot be bought, once each, and private", async () => {
+  const [out, inStock] = [await product({ stock: 0 }), await product()];
+  const mine = "+919812345678", ask = (p, number = mine) => shopper.rpc("ask_for_alert", { p_product_id: p.id, p_phone: number });
+  await fails(ask(inStock), /can be bought right now/);
+  await fails(ask(await product({ stock: 0, status: "draft" })), /can be bought right now/);
+  await fails(ask(out, "12345"));
+  await ok(ask(out));
+  await ok(ask(out));
+  await ok(ask(out, phone()));
+  await ok(ask(await product({ launch_at: new Date(Date.now() + 36e5).toISOString() })));
+  const count = () => ok(admin.from("waiting_counts").select("people, ready").eq("product_id", out.id).single());
+  assert.deepEqual(await count(), { people: 2, ready: false });
+  await ok(admin.from("products").update({ stock: 4 }).eq("id", out.id));
+  assert.deepEqual(await count(), { people: 2, ready: true });
+  for (const client of [shopper, stranger]) {
+    assert.deepEqual((await client.from("stock_alerts").select()).data ?? [], []);
+    await client.from("stock_alerts").delete().eq("product_id", out.id);
+  }
+  const [first] = await ok(admin.from("stock_alerts").select("id").eq("product_id", out.id).order("id"));
+  await ok(admin.from("stock_alerts").update({ told_at: new Date().toISOString() }).eq("id", first.id));
+  assert.equal((await count()).people, 1);
+  await ok(admin.from("stock_alerts").delete().eq("phone", mine));
+});
+
+test("a garage holds delivered cars and the ones missing from their series", async () => {
+  const email = `garage-${run}@example.com`, password = randomUUID();
+  const customer = createClient(env.API_URL, env.PUBLISHABLE_KEY, opts);
+  const { user } = await ok(server.auth.admin.createUser({ email, password, email_confirm: true }));
+  await ok(customer.auth.signInWithPassword({ email, password }));
+  const series = `Set ${run}`;
+  const [a, b, loose] = [await product({ series }), await product({ series: series.toUpperCase() }), await product()];
+  await product({ series, status: "draft" });
+  await product({ series: `Other ${run}` });
+  const placed = await ok(order([[a, 2], [loose, 1]], { user_id: user.id }));
+  await pay(placed);
+  const cars = async () => (await ok(customer.rpc("my_garage"))).map((c) => [c.id, c.quantity]);
+  assert.deepEqual(await cars(), [], "nothing parks before it is delivered");
+  const o = await row(placed);
+  await ok(move(o, "shipped"));
+  await ok(move(o, "delivered"));
+  assert.deepEqual((await cars()).sort(), [[a.id, 2], [b.id, 0], [loose.id, 1]].sort());
+  assert.deepEqual(await ok(stranger.rpc("my_garage")), []);
+  await fails(shopper.rpc("my_garage"));
+  await ok(move(o, "returned"));
+  assert.deepEqual(await cars(), []);
 });

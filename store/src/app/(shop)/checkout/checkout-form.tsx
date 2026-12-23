@@ -9,7 +9,8 @@ import { Totals } from "@shared/summary";
 import { useQuote } from "@/components/use-quote";
 import { clearCart, useCart, useReady } from "@/lib/cart";
 import type { Tables } from "@shared/database.types";
-import { money } from "@shared/format";
+import { arrival, money } from "@shared/format";
+import { isPin, savePin, usePin } from "@/lib/pin";
 import { pay } from "@/lib/payments/browser";
 
 export function CheckoutForm({ shopper, methods, hasTerms }: {
@@ -20,9 +21,12 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
   const ready = useReady();
   const { items } = useCart();
   const [delivery, setDelivery] = useState(methods[0]?.id);
-  const { basket, quote, error, refresh } = useQuote(delivery);
   const [result, setResult] = useState<CheckoutResult>({});
   const [chosen, setChosen] = useState(shopper?.addresses[0] ?? null);
+  const saved = usePin();
+  const [typedPin, setTypedPin] = useState<string | null>(null);
+  const pin = typedPin ?? chosen?.postal_code ?? saved;
+  const { basket, quote, error, refresh } = useQuote(delivery, isPin(pin) ? pin : undefined);
   const [busy, setBusy] = useState(false);
   const orderKey = useRef("");
 
@@ -54,8 +58,15 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
     return <div className="grid justify-items-start gap-4"><h1 className="shout">Your garage is empty</h1><Link href="/shop" className="btn">See every model</Link></div>;
   }
 
+  const readPin = ({ target }: React.FormEvent<HTMLFormElement>) => {
+    if (!(target instanceof HTMLInputElement) || target.name !== "postal_code") return;
+    const typed = target.value.trim();
+    setTypedPin(typed);
+    if (isPin(typed)) savePin(typed);
+  };
+
   return (
-    <form onSubmit={submit} className="grid gap-8 lg:grid-cols-[1fr_22rem]">
+    <form onSubmit={submit} onChange={readPin} className="grid gap-8 lg:grid-cols-[1fr_22rem]">
       <div className="grid content-start gap-8">
         <h1 className="shout">Checkout</h1>
         {!shopper && <p className="panel">Have an account? <Link href="/login?next=/checkout" className="link font-bold">Sign in</Link> to use your saved address and keep this order in your garage. You can also carry on without one.</p>}
@@ -64,7 +75,7 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
             <legend className="mb-3 text-xl font-extrabold">Where should it go?</legend>
             {[...shopper.addresses, null].map((a) => (
               <label key={a?.id ?? "new"} className="panel flex items-start gap-3 transition-transform duration-200 has-checked:-translate-y-1 has-checked:outline-3 has-checked:outline-volt">
-                <input type="radio" name="saved" checked={chosen?.id === a?.id} onChange={() => { setChosen(a); setResult({}); }} className="mt-1 size-4 accent-volt" />
+                <input type="radio" name="saved" checked={chosen?.id === a?.id} onChange={() => { setChosen(a); setTypedPin(null); setResult({}); }} className="mt-1 size-4 accent-volt" />
                 {a ? <span><strong>{a.label || a.name}</strong><br /><span className="hint">{a.address_line1}, {a.city} {a.postal_code}</span></span> : <strong>A new address</strong>}
               </label>
             ))}
@@ -72,7 +83,7 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
         )}
         <fieldset key={chosen?.id ?? "new"} className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-3 text-xl font-extrabold">{chosen ? "Check the details" : "Where should it go?"}</legend>
-          <AddressFields values={chosen ?? { name: shopper?.name, phone: shopper?.phone }} errors={result.fields}>
+          <AddressFields values={chosen ?? { name: shopper?.name, phone: shopper?.phone, postal_code: saved }} errors={result.fields}>
             <label className="field">
               Email
               <input name="email" type="email" autoComplete="email" className="input" required defaultValue={shopper?.email} aria-invalid={!!result.fields?.email} />
@@ -87,8 +98,8 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
           {methods.map((m) => (
             <label key={m.id} className="panel flex items-start gap-3 has-checked:outline-3 has-checked:outline-volt">
               <input type="radio" name="delivery" checked={delivery === m.id} onChange={() => setDelivery(m.id)} className="mt-1 size-4 accent-volt" />
-              <span className="grow"><strong>{m.name}</strong><br /><span className="hint">{m.min_days} to {m.max_days} days{m.description && `. ${m.description}`}</span></span>
-              <span className="text-right">{m.price ? money(m.price) : "Free"}{!!m.price && m.free_above && <><br /><span className="hint">Free above {money(m.free_above)}</span></>}</span>
+              <span className="grow"><strong>{m.name}</strong><br /><span className="hint">{!m.by_pin ? `${m.min_days} to ${m.max_days} days` : !isPin(pin) ? "Type your PIN code to see the date" : delivery !== m.id ? "The date depends on your PIN code" : quote ? `Arrives ${arrival(quote.min_days, quote.max_days)}` : "Working out the date…"}{m.description && `. ${m.description}`}</span></span>
+              <span className="text-right">{m.price ? money(m.price) : "Free"}{!!m.price && m.free_above && <><br /><span className="hint">Free from {money(m.free_above)}</span></>}</span>
             </label>
           ))}
         </fieldset>

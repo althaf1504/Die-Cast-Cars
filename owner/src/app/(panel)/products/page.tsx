@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { money, percentOff } from "@shared/format";
+import { dateTime, money, notYet, percentOff } from "@shared/format";
 import { photosOf } from "@shared/photo";
 import { Thumb } from "@/components/thumb";
 import { adminDb } from "@/lib/admin";
@@ -43,7 +43,7 @@ export default async function Products({ searchParams }: PageProps<"/products">)
                 <span className="min-w-24"><Link className="link font-bold" href={`/products/${p.id}`}>{p.name}</Link><br /><span className="hint">{p.sku}</span></span></div></td>
               <td>{off(p) > 0 ? <><s className="text-ink-soft">{money(p.price)}</s> {money(p.current_price as unknown as number)}<br /><span className="hint">{off(p)}% off</span></> : money(p.price)}</td>
               <td className="num"><StockCell key={p.stock} id={p.id} name={p.name} stock={p.stock} anyway={p.sell_without_stock} /></td>
-              <td className="max-sm:hidden">{LABEL[p.status]}{p.featured && <><br /><span className="hint">on the home page</span></>}</td>
+              <td className="max-sm:hidden">{p.status === "active" && notYet(p.launch_at) ? `Drops ${dateTime(p.launch_at!)}` : LABEL[p.status]}{p.featured && <><br /><span className="hint">on the home page</span></>}</td>
             </tr>
           ))}</tbody>
         </table></div>

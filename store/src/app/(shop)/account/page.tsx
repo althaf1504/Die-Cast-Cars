@@ -6,7 +6,8 @@ import { Photo } from "@shared/photo";
 import type { Tables } from "@shared/database.types";
 import { date, money, PAYMENT, STATUS } from "@shared/format";
 import { customerDb } from "@/lib/customer";
-import type { MyOrder } from "@/lib/types";
+import type { GarageCar, MyOrder } from "@/lib/types";
+import { Garage } from "./garage";
 import { makeDefault, removeAddress, saveAddress, saveProfile, signOut } from "./actions";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -24,12 +25,13 @@ function AddressForm({ a }: { a?: Tables<"addresses"> }) {
 
 export default async function AccountPage() {
   const { db, user } = await customerDb("/account");
-  const [profile, addresses, mine] = await Promise.all([
+  const [profile, addresses, mine, garage] = await Promise.all([
     db.from("profiles").select("*").maybeSingle(),
     db.from("addresses").select("*").order("is_default", { ascending: false }).order("id"),
     db.rpc("my_orders"),
+    db.rpc("my_garage"),
   ]);
-  const failed = [profile, addresses, mine].find((r) => r.error);
+  const failed = [profile, addresses, mine, garage].find((r) => r.error);
   if (failed?.error) throw new Error(failed.error.message);
   const orders = mine.data as unknown as MyOrder[];
   const name = profile.data?.name || String(user.user_metadata.name ?? "");
@@ -39,6 +41,11 @@ export default async function AccountPage() {
         <h1 className="shout text-[clamp(2.4rem,1.6rem+3vw,4rem)]!">{name ? `${name.split(" ")[0]}’s garage` : "Your garage"}</h1>
         <form action={signOut}><button className="btn btn-plain">Sign out</button></form>
       </header>
+
+      <section className="grid gap-5">
+        <h2 className="text-2xl!">Your cars</h2>
+        <Garage cars={garage.data as unknown as GarageCar[]} />
+      </section>
 
       <section className="grid gap-5">
         <h2 className="text-2xl!">Your orders</h2>

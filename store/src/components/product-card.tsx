@@ -1,6 +1,6 @@
 import { ViewTransition } from "react";
 import type { ProductCard as Product } from "@/lib/catalog";
-import { accentOf, LOW_STOCK, money, percentOff } from "@shared/format";
+import { accentOf, dateTime, LOW_STOCK, money, notYet, percentOff } from "@shared/format";
 import { QuickAdd } from "./add-to-cart";
 import { CarLink } from "./car-link";
 import { Photo, photosOf, type Media } from "@shared/photo";
@@ -20,11 +20,14 @@ export function Price({ price, current }: { price: number; current: number }) {
 }
 
 /** What shoppers are told about stock. Null when there is plenty. */
-export function stockNote(p: { stock: number; sell_without_stock: boolean }) {
+export function stockNote(p: { stock: number; sell_without_stock: boolean; launch_at: string | null }) {
+  if (notYet(p.launch_at)) return `Drops ${dateTime(p.launch_at!)}`;
   if (p.sell_without_stock) return null;
   if (p.stock < 1) return "Sold out";
   return p.stock < LOW_STOCK ? `Only ${p.stock} left` : null;
 }
+
+export const dropSize = (stock: number) => `${stock < LOW_STOCK ? "Only " : ""}${stock} in this drop.`;
 
 const Shot = ({ photo, second }: { photo: Media | undefined; second?: boolean }) => (
   <div data-photo={second ? undefined : photo?.plain ? "plain" : "full"} className={`shot ${second ? "shot-2" : "shot-1"} ${photo?.plain ? "photo-shot" : ""}`}>
@@ -37,7 +40,7 @@ const Shot = ({ photo, second }: { photo: Media | undefined; second?: boolean })
 /** `still` leaves out the morph into the product page, for a product that is on the page twice. */
 export function ProductCard({ product: p, still }: { product: Product; still?: boolean }) {
   const [first, second] = photosOf(p.product_images);
-  const note = stockNote(p), soldOut = note === "Sold out", off = percentOff(p.price, p.current_price);
+  const note = stockNote(p), soldOut = note === "Sold out", soon = notYet(p.launch_at), off = percentOff(p.price, p.current_price);
   const stage = (
     <div className={`stage ${second ? "has-second" : ""} ${soldOut ? "grayscale" : ""}`}>
       <Shot photo={first} />
@@ -47,7 +50,7 @@ export function ProductCard({ product: p, still }: { product: Product; still?: b
   return (
     <article data-car className="card" style={{ "--accent": accentOf(p.accent) } as React.CSSProperties}>
       {still ? stage : <ViewTransition name={`car-${p.id}`} share={{ haul: "none", default: "morph" }} default="none">{stage}</ViewTransition>}
-      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex justify-between gap-1 text-xs [&_.flag]:px-2 sm:text-base">
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap justify-between gap-1 text-xs [&_.flag]:px-2 sm:text-base">
         {off > 0 && !soldOut ? <span className="flag">{off}% off</span> : <span />}
         {note && <span className={`flag ${soldOut ? "bg-ink! text-white!" : "bg-white!"}`}>{note}</span>}
       </div>
@@ -60,7 +63,7 @@ export function ProductCard({ product: p, still }: { product: Product; still?: b
           {!!p.rating?.count && <Stars value={p.rating.average!} count={p.rating.count} />}
           <span className="text-lg"><Price price={p.price} current={p.current_price} /></span>
         </div>
-        {!soldOut && <QuickAdd item={{ id: p.id, slug: p.slug, name: p.name, price: p.current_price, image: first?.url ?? null }} />}
+        {!soldOut && !soon && <QuickAdd item={{ id: p.id, slug: p.slug, name: p.name, price: p.current_price, image: first?.url ?? null }} />}
       </div>
     </article>
   );

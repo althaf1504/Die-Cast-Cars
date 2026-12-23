@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@shared/action-form";
 import { getSettings } from "@/lib/catalog";
-import { Address } from "@/lib/details";
+import { Address, Phone } from "@/lib/details";
 import { paymentProvider } from "@/lib/payments";
 import { publicDb } from "@/lib/supabase/public";
 import { secretDb } from "@/lib/supabase/secret";
@@ -22,6 +22,7 @@ const Basket = z.object({
   items: z.array(z.object({ product_id: z.int().positive(), quantity: z.int().min(1).max(20) })).min(1).max(50),
   coupon_code: z.string().max(40).optional(),
   delivery_method_id: z.int().positive().optional(),
+  postal_code: z.string().regex(/^[1-9]\d{5}$/).optional(),
 });
 
 export async function getQuote(input: z.input<typeof Basket>): Promise<{ quote?: Quote; error?: string }> {
@@ -29,6 +30,22 @@ export async function getQuote(input: z.input<typeof Basket>): Promise<{ quote?:
   if (!basket.success) return { error: "Your cart could not be read. Remove the items and add them again." };
   const { data, error } = await publicDb().rpc("quote_order", { p: basket.data });
   return error ? { error: shopperMessage(error) } : { quote: data as Quote };
+}
+
+/** Days until a product reaches a PIN code, or null when that cannot be told. */
+export async function estimateDelivery(pin: string, productId: number): Promise<{ min_days: number; max_days: number } | null> {
+  const input = z.object({ pin: z.string().regex(/^[1-9]\d{5}$/), productId: z.int().positive() }).safeParse({ pin, productId });
+  if (!input.success) return null;
+  const { data, error } = await publicDb().rpc("delivery_estimate", { p_pin: input.data.pin, p_product_id: input.data.productId });
+  if (error) console.error("delivery estimate", error);
+  return data as { min_days: number; max_days: number } | null;
+}
+
+export async function askForAlert(productId: number, _: FormState, form: FormData): Promise<FormState> {
+  const phone = Phone.safeParse(String(form.get("phone") ?? "")), id = z.int().positive().safeParse(productId);
+  if (!phone.success || !id.success) return { error: "Enter a 10-digit Indian mobile number" };
+  const { error } = await publicDb().rpc("ask_for_alert", { p_product_id: id.data, p_phone: phone.data });
+  return error ? { error: shopperMessage(error) } : { done: true };
 }
 
 const Details = Address.extend({

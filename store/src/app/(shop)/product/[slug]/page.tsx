@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
+import { ActualSize } from "@/components/actual-size";
 import { AddToCart } from "@/components/add-to-cart";
+import { Countdown } from "@/components/countdown";
+import { PinCheck } from "@/components/pin-check";
+import { TellMe } from "@/components/tell-me";
 import { photosOf } from "@shared/photo";
-import { Price, ProductCard, stockNote } from "@/components/product-card";
+import { Price, ProductCard, dropSize, stockNote } from "@/components/product-card";
 import { Stars } from "@shared/stars";
-import { getPolicies, getProduct, getReviews, listProducts } from "@/lib/catalog";
-import { accentOf, date, percentOff } from "@shared/format";
-import { publicDb } from "@/lib/supabase/public";
+import { getDelivery, getPolicies, getProduct, getReviews, listProducts } from "@/lib/catalog";
+import { lengthText, sizeOf } from "@/lib/size";
+import { accentOf, date, dateTime, money, notYet, percentOff } from "@shared/format";
 import { Gallery } from "./gallery";
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
@@ -20,21 +24,25 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
   const p = await getProduct((await params).slug);
   if (!p) notFound();
-  const [reviews, policies, { data: delivery }] = await Promise.all([
+  const [reviews, policies, delivery] = await Promise.all([
     getReviews(p.id),
     getPolicies(),
-    publicDb().from("delivery_methods").select("min_days, max_days").eq("active", true).order("position").order("id").limit(1).maybeSingle(),
+    getDelivery(),
   ]);
   const photos = photosOf(p.product_images);
   const videos = p.product_images.filter((m) => m.kind === "video").sort((a, b) => a.position - b.position);
-  const facts = [["Brand", p.brand], ["Scale", p.scale], ["Item code", p.sku]].filter(([, v]) => v);
+  const size = sizeOf(p), soon = notYet(p.launch_at);
+  const facts = [["Brand", p.brand], ["Series", p.series], ["Scale", p.scale], ["Length", size ? lengthText(size) : ""], ["Item code", p.sku]].filter(([, v]) => v);
   const off = percentOff(p.price, p.current_price), note = stockNote(p);
   const alike = p.categories ? (await listProducts({ category: p.categories.slug })).products.filter((x) => x.id !== p.id).slice(0, 4) : [];
 
   return (
     <div className="grid gap-16" style={{ "--accent": accentOf(p.accent) } as React.CSSProperties}>
       <div className="grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-12">
-        <ViewTransition name={`car-${p.id}`} share={{ haul: "none", default: "morph" }} default="none"><div><Gallery media={[...photos, ...videos]} name={p.name} href={`/product/${p.slug}`} /></div></ViewTransition>
+        <div className="grid content-start gap-8">
+          <ViewTransition name={`car-${p.id}`} share={{ haul: "none", default: "morph" }} default="none"><div><Gallery media={[...photos, ...videos]} name={p.name} href={`/product/${p.slug}`} /></div></ViewTransition>
+          {size && <div className="max-lg:hidden"><ActualSize size={size} photos={photos} /></div>}
+        </div>
         <div className="grid content-start gap-5">
           <div className="grid justify-items-start gap-3">
             {p.categories && <Link href={`/shop?category=${p.categories.slug}`} className="link font-bold">{p.categories.name}</Link>}
@@ -46,13 +54,20 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             {off > 0 && <span className="flag text-lg">{off}% off</span>}
           </div>
           {off > 0 && p.sale_ends_at && <p className="-mt-2 font-bold text-stop">Offer ends {date(p.sale_ends_at)}</p>}
-          {note && note !== "Sold out" && <p className="flag w-fit bg-ink! text-white!">{note}</p>}
-          <AddToCart
+          {note && !soon && <p className="flag w-fit bg-ink! text-white!">{note}</p>}
+          {soon ? (
+            <div className="grid gap-4">
+              <p className="text-lg"><strong>Drops {dateTime(p.launch_at!)}.</strong>{p.stock > 0 && ` ${dropSize(p.stock)}`}</p>
+              <Countdown to={p.launch_at!} label={`Time until ${p.name} goes on sale`} />
+              <TellMe productId={p.id} launch />
+            </div>
+          ) : note === "Sold out" ? <TellMe productId={p.id} /> : <AddToCart
             item={{ id: p.id, slug: p.slug, name: p.name, price: p.current_price, image: photos[0]?.url ?? null }}
             available={p.sell_without_stock ? Infinity : p.stock}
-          />
+          />}
+          {!soon && note !== "Sold out" && <PinCheck productId={p.id} />}
           <p>
-            {delivery && `Arrives ${delivery.min_days} to ${delivery.max_days} days after you order. `}
+            {delivery && (delivery.price === 0 ? "Delivery is free. " : `Delivery is ${money(delivery.price)}${delivery.free_above ? `, or free on orders of ${money(delivery.free_above)} or more` : ""}. `)}
             {policies.some((x) => x.slug === "returns") && <Link href="/policies/returns" className="link">Refunds and cancellations</Link>}
           </p>
           {p.description && <p className="max-w-prose whitespace-pre-line leading-relaxed">{p.description}</p>}
@@ -61,6 +76,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           </dl>
         </div>
       </div>
+      {size && <div className="lg:hidden"><ActualSize size={size} photos={photos} /></div>}
       {alike.length > 0 && (
         <section className="grid gap-7">
           <h2 className="shout text-3xl! sm:text-4xl!">Park it next to these</h2>

@@ -30,6 +30,8 @@ const slugify = (value: string) =>
 class Invalid extends Error {}
 type DbError = { code?: string; message: string } | null;
 const RULES: Record<string, string> = {
+  launch_has_stock: "A drop sells only the units you have. Turn off “Keep selling at zero stock”, or clear “Goes on sale at”.",
+  products_length_mm_check: "Enter the length in millimetres, from 5 to 5000.",
   sale_window: "The discount must end after it starts.",
   products_sku_key: "Another product already uses that item code.",
   coupons_code_key: "That coupon code already exists.",
@@ -87,6 +89,12 @@ export async function signOut() {
 export async function saveProduct(id: number | null, _: FormState, form: FormData): Promise<FormState> {
   const db = await adminDb();
   let created: number | undefined;
+  // "night racers" joins an existing "Night Racers" instead of starting a second series.
+  const sameSpelling = async (series: string) => {
+    if (!series) return "";
+    const { data } = await db.from("products").select("series").ilike("series", series.replace(/[\\%_]/g, "\\$&")).limit(1).maybeSingle();
+    return data?.series ?? series;
+  };
   const result = await run(async () => {
     const name = text(form, "name");
     const price = paise(form, "price");
@@ -94,6 +102,7 @@ export async function saveProduct(id: number | null, _: FormState, form: FormDat
     const values = {
       name, price,
       sku: text(form, "sku") || `P-${randomBytes(3).toString("hex").toUpperCase()}`,
+      length_mm: whole(form, "length_mm"), series: await sameSpelling(text(form, "series")), launch_at: fromLocalInput(text(form, "launch_at")),
       brand: text(form, "brand"), scale: text(form, "scale"), description: text(form, "description"),
       category_id: whole(form, "category_id"), discount_percent: percent(form),
       sale_starts_at: fromLocalInput(text(form, "sale_starts_at")), sale_ends_at: fromLocalInput(text(form, "sale_ends_at")),
@@ -229,11 +238,42 @@ export async function saveDelivery(id: number | null, _: FormState, form: FormDa
     if (max_days < min_days) throw new Invalid("The longest time cannot be shorter than the quickest.");
     const values = {
       name: text(form, "name"), description: text(form, "description"), price: paise(form, "price") ?? 0,
-      free_above: paise(form, "free_above"), min_days, max_days, position: whole(form, "position") ?? 0, active: flag(form, "active"),
+      free_above: paise(form, "free_above"), min_days, max_days, position: whole(form, "position") ?? 0, active: flag(form, "active"), by_pin: flag(form, "by_pin"),
     };
     check((id ? await db.from("delivery_methods").update(values).eq("id", id) : await db.from("delivery_methods").insert(values)).error);
   });
 }
+export async function saveZone(id: number, _: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const min_days = whole(form, "min_days") ?? 0, max_days = whole(form, "max_days") ?? 0, prefixes = text(form, "prefixes").split(/[\s,]+/).filter(Boolean);
+    if (!text(form, "name")) throw new Invalid("Give this place a name.");
+    if (max_days < min_days) throw new Invalid("The longest time cannot be shorter than the quickest.");
+    if (max_days > 90) throw new Invalid("Use 90 days or fewer.");
+    if (form.has("prefixes") && (!prefixes.length || prefixes.some((p) => !/^[1-9]\d{0,5}$/.test(p)))) throw new Invalid("List the first digits of the PIN codes, such as 380, 3823.");
+    check((await db.from("delivery_zones").update({ name: text(form, "name"), min_days, max_days, ...(prefixes.length && { prefixes }) }).eq("id", id)).error);
+  });
+}
+export async function saveSupplierDays(_: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const supplier_days = whole(form, "supplier_days") ?? 0;
+    if (supplier_days > 60) throw new Invalid("Use 60 days or fewer.");
+    check((await db.from("store_settings").update({ supplier_days }).eq("id", true)).error);
+  });
+}
+
+// ---------------------------------------------------------------- waiting list
+
+export async function markTold(id: number, told: boolean): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => check((await db.from("stock_alerts").update({ told_at: told ? new Date().toISOString() : null }).eq("id", id)).error));
+}
+export async function removeAlert(id: number): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => check((await db.from("stock_alerts").delete().eq("id", id)).error));
+}
+
 export async function savePolicy(slug: string | null, _: FormState, form: FormData): Promise<FormState> {
   const db = await adminDb();
   return run(async () => {

@@ -43,7 +43,6 @@ export function AddToCart({ item, available }: { item: Item; available: number }
   const [added, setAdded] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const max = Math.min(available, MAX_EACH);
-  if (max < 1) return <button className="btn w-fit" disabled>Sold out</button>;
   const add = (from: HTMLElement) => { addToCart(item, quantity); driveToCart(from, item.image); setAdded((n) => n + 1); };
   return (
     <div className="grid gap-3">
