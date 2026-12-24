@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { accentOf } from "@shared/format";
+import { AddMissing } from "@/components/set-offer";
+import { accentOf, money, setSaving } from "@shared/format";
 import { Photo } from "@shared/photo";
 import type { GarageCar } from "@/lib/types";
 
@@ -24,7 +25,7 @@ function Bay({ car: c, note = "Missing from your set" }: { car: GarageCar; note?
 }
 
 /** Delivered cars, parked by series, with gaps for the ones still missing. */
-export function Garage({ cars }: { cars: GarageCar[] }) {
+export function Garage({ cars, percent }: { cars: GarageCar[]; percent: number }) {
   const shelves = new Map<string, GarageCar[]>();
   for (const c of cars) shelves.set(c.series.toLowerCase(), [...(shelves.get(c.series.toLowerCase()) ?? []), c]);
   const sets = [...shelves].filter(([key]) => key).sort(([a], [b]) => a.localeCompare(b));
@@ -33,6 +34,7 @@ export function Garage({ cars }: { cars: GarageCar[] }) {
     <div className="grid gap-10">
       {sets.map(([key, all]) => {
         const have = all.filter((c) => c.quantity).length;
+        const missing = all.filter((c) => !c.quantity && !c.soon), saving = setSaving(missing.reduce((sum, c) => sum + c.price, 0), percent);
         return (
           <section key={key} className="grid gap-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -40,6 +42,12 @@ export function Garage({ cars }: { cars: GarageCar[] }) {
               <p className={have === all.length ? "flag" : "font-bold"}>{have === all.length ? "Full set" : `${have} of ${all.length} parked`}</p>
             </div>
             <ul className={BAYS}>{all.map((c) => <Bay key={c.id} car={c} />)}</ul>
+            {saving > 0 && missing.every((c) => c.can_buy) && (
+              <div className="flex flex-wrap items-center gap-4">
+                <AddMissing missing={missing.map((c) => ({ product_id: c.id, name: c.name, slug: c.slug, unit_price: c.price, image_url: c.photo?.url ?? null }))} />
+                <p>Finish this set in one order and save <strong>{money(saving)}</strong>.</p>
+              </div>
+            )}
           </section>
         );
       })}

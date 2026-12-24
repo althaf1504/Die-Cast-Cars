@@ -1,10 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@shared/action-form";
 import { getSettings } from "@/lib/catalog";
 import { Address, Phone } from "@/lib/details";
+import { sendOrderEmails } from "@/lib/email";
 import { paymentProvider } from "@/lib/payments";
 import { publicDb } from "@/lib/supabase/public";
 import { secretDb } from "@/lib/supabase/secret";
@@ -23,12 +25,14 @@ const Basket = z.object({
   coupon_code: z.string().max(40).optional(),
   delivery_method_id: z.int().positive().optional(),
   postal_code: z.string().regex(/^[1-9]\d{5}$/).optional(),
+  gift: z.boolean().optional(),
 });
 
 export async function getQuote(input: z.input<typeof Basket>): Promise<{ quote?: Quote; error?: string }> {
   const basket = Basket.safeParse(input);
   if (!basket.success) return { error: "Your cart could not be read. Remove the items and add them again." };
-  const { data, error } = await publicDb().rpc("quote_order", { p: basket.data });
+  // Signed in, because a set may be finished with cars the shopper already has.
+  const { data, error } = await (await sessionDb()).rpc("quote_order", { p: basket.data });
   return error ? { error: shopperMessage(error) } : { quote: data as Quote };
 }
 
@@ -51,6 +55,7 @@ export async function askForAlert(productId: number, _: FormState, form: FormDat
 const Details = Address.extend({
   email: z.email("Enter a valid email address").max(254),
   whatsapp_ok: z.literal("on").optional().transform(Boolean),
+  gift_note: z.string().trim().max(300, "Keep the note to 300 letters or fewer").optional(),
 });
 const Order = Basket.extend({ idempotency_key: z.uuid(), expected_total: z.int().nonnegative() });
 
@@ -83,6 +88,7 @@ export async function placeOrder(basket: z.input<typeof Order>, form: Record<str
     for (const s of saved) if (s && s.error) console.error("save details", s.error);
   }
   const placed = data as { token: string; total: number };
+  if (!placed.total) after(sendOrderEmails);
   return { token: placed.token, total: placed.total };
 }
 
@@ -141,6 +147,7 @@ export async function completePayment(token: string, paymentId: string, signatur
       p_provider: provider.name, p_provider_order_id: paid.orderId, p_payment_id: paid.paymentId, p_amount: paid.amount,
     });
     if (error) throw error;
+    after(sendOrderEmails);
     return {};
   } catch (e) {
     console.error("confirm payment", e); // the webhook will confirm it instead

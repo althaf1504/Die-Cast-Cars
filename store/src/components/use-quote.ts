@@ -5,7 +5,7 @@ import { useCart } from "@/lib/cart";
 import type { Quote } from "@/lib/types";
 
 /** Asks the server what the cart costs whenever it changes. */
-export function useQuote(deliveryId?: number, pin?: string) {
+export function useQuote(deliveryId?: number, pin?: string, gift?: boolean) {
   const { items, coupon } = useCart();
   const [attempt, setAttempt] = useState(0);
   const basket = {
@@ -13,6 +13,7 @@ export function useQuote(deliveryId?: number, pin?: string) {
     ...(coupon && { coupon_code: coupon }),
     ...(deliveryId && { delivery_method_id: deliveryId }),
     ...(pin && { postal_code: pin }),
+    ...(gift && { gift }),
   };
   const key = items.length ? JSON.stringify({ basket, attempt }) : "";
   const [answer, setAnswer] = useState<{ key: string; quote?: Quote; error?: string }>({ key: "" });

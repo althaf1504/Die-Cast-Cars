@@ -5,12 +5,14 @@ import { ViewTransition } from "react";
 import { ActualSize } from "@/components/actual-size";
 import { AddToCart } from "@/components/add-to-cart";
 import { Countdown } from "@/components/countdown";
+import { Offer } from "@/components/offer";
 import { PinCheck } from "@/components/pin-check";
+import { SetOffer } from "@/components/set-offer";
 import { TellMe } from "@/components/tell-me";
 import { photosOf } from "@shared/photo";
 import { Price, ProductCard, dropSize, stockNote } from "@/components/product-card";
 import { Stars } from "@shared/stars";
-import { getDelivery, getPolicies, getProduct, getReviews, listProducts } from "@/lib/catalog";
+import { getDelivery, getPolicies, getProduct, getReviews, getSet, getSettings, getTruckOffer, listProducts } from "@/lib/catalog";
 import { lengthText, sizeOf } from "@/lib/size";
 import { accentOf, date, dateTime, money, notYet, percentOff } from "@shared/format";
 import { Gallery } from "./gallery";
@@ -24,10 +26,13 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
   const p = await getProduct((await params).slug);
   if (!p) notFound();
-  const [reviews, policies, delivery] = await Promise.all([
+  const [reviews, policies, delivery, set, settings, offer] = await Promise.all([
     getReviews(p.id),
     getPolicies(),
     getDelivery(),
+    getSet(p.series),
+    getSettings(),
+    getTruckOffer(),
   ]);
   const photos = photosOf(p.product_images);
   const videos = p.product_images.filter((m) => m.kind === "video").sort((a, b) => a.position - b.position);
@@ -65,6 +70,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             item={{ id: p.id, slug: p.slug, name: p.name, price: p.current_price, image: photos[0]?.url ?? null }}
             available={p.sell_without_stock ? Infinity : p.stock}
           />}
+          {offer && !soon && note !== "Sold out" && <Offer offer={offer} />}
           {!soon && note !== "Sold out" && <PinCheck productId={p.id} />}
           <p>
             {delivery && (delivery.price === 0 ? "Delivery is free. " : `Delivery is ${money(delivery.price)}${delivery.free_above ? `, or free on orders of ${money(delivery.free_above)} or more` : ""}. `)}
@@ -77,6 +83,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         </div>
       </div>
       {size && <div className="lg:hidden"><ActualSize size={size} photos={photos} /></div>}
+      {!soon && set.length > 1 && (
+        <SetOffer series={p.series} percent={settings.set_discount} cars={set.map((c) => {
+          const photo = photosOf(c.product_images)[0];
+          return { id: c.id, slug: c.slug, name: c.name, price: c.current_price, image: photo?.url ?? null, plain: photo?.plain ?? false };
+        })} />
+      )}
       {alike.length > 0 && (
         <section className="grid gap-7">
           <h2 className="shout text-3xl! sm:text-4xl!">Park it next to these</h2>

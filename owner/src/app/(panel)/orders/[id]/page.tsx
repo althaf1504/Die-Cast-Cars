@@ -22,7 +22,7 @@ export default async function OrderAdmin({ params }: PageProps<"/orders/[id]">) 
   const db = await adminDb();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
-  const { data: o, error } = await db.from("orders").select("*, order_items(*), order_events(*), payments(*)").eq("id", id).maybeSingle();
+  const { data: o, error } = await db.from("orders").select("*, order_items(*), order_events(*), payments(*), order_emails(*)").eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!o) notFound();
   const { data: settings } = await db.from("store_settings").select("store_name").single();
@@ -47,6 +47,13 @@ export default async function OrderAdmin({ params }: PageProps<"/orders/[id]">) 
               <h2>Refund {money(o.total ?? 0)}</h2>
               <p>Send the refund from your <a className="link" href="https://dashboard.razorpay.com/app/payments" target="_blank" rel="noreferrer">Razorpay dashboard</a>{o.payments?.provider_payment_id && <>, payment <strong>{o.payments.provider_payment_id}</strong></>}. Then mark it here so the customer is told.</p>
               <ActionForm action={markRefunded.bind(null, o.id)} submit="Mark refund as sent" confirm="Only do this after sending the money in Razorpay. This button does not move any money." />
+            </section>
+          )}
+          {o.gift && (
+            <section className="panel grid gap-2 border-l-8 border-flame">
+              <h2>This is a gift</h2>
+              <p>Wrap it, and leave the bill and any price out of the parcel.</p>
+              {o.gift_note ? <><p>Write this note:</p><blockquote className="whitespace-pre-line bg-paper p-3 text-lg">{o.gift_note}</blockquote></> : <p>The customer did not write a note.</p>}
             </section>
           )}
           {(NEXT[o.status] || canShip) && (
@@ -83,6 +90,7 @@ export default async function OrderAdmin({ params }: PageProps<"/orders/[id]">) 
             <ActionForm action={addOrderEvent.bind(null, o.id)} submit="Post update" done="Posted" resets>
               <label className="field">New update<input name="note" className="input" maxLength={300} placeholder="Reached the Bengaluru hub" required /></label>
             </ActionForm>
+            {o.order_emails.length > 0 && <p className="hint">{[...o.order_emails].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((e) => `${e.kind === "shipped" ? "Shipped" : "Confirmation"} email ${e.sent_at ? `sent ${dateTime(e.sent_at)}` : e.error ? "failed" : "not sent"}`).join(". ")}.</p>}
             <ol className="grid gap-2">{events.map((e) => <li key={e.id} className="grid grid-cols-[8.5rem_1fr] gap-3"><time className="text-ink-soft">{dateTime(e.created_at)}</time><span>{e.status && <strong>{STATUS[e.status]}</strong>}{e.status && e.note && ": "}{e.note}</span></li>)}</ol>
           </section>
           {(canCancel || canReturn) && (

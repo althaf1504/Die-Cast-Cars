@@ -3,7 +3,7 @@ import { ActionForm } from "@shared/action-form";
 import type { Tables } from "@shared/database.types";
 import { money } from "@shared/format";
 import { adminDb } from "@/lib/admin";
-import { saveDelivery, saveSupplierDays, saveZone } from "@/app/actions";
+import { saveDelivery, saveGift, saveSupplierDays, saveZone } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Delivery" };
 type Method = Tables<"delivery_methods">;
@@ -29,7 +29,7 @@ export default async function Delivery() {
   const [methods, zones, settings] = await Promise.all([
     db.from("delivery_methods").select("*").order("position").order("id"),
     db.from("delivery_zones").select("*").order("position").order("id"),
-    db.from("store_settings").select("supplier_days").single(),
+    db.from("store_settings").select("supplier_days, gift_on, gift_price").single(),
   ]);
   const failed = [methods, zones, settings].find((r) => r.error);
   if (failed?.error) throw new Error(failed.error.message);
@@ -43,7 +43,7 @@ export default async function Delivery() {
       ))}
       <details className="panel"><summary className="font-bold">Add a delivery option</summary><DeliveryForm /></details>
       <section className="grid gap-3">
-        <h2>Days by PIN code, sent from Ahmedabad</h2>
+        <h2>Days by PIN code, sent from Andhra Pradesh</h2>
         <p className="max-w-prose">Count from the day of the order to the day it arrives, packing included. The first numbers are estimates, so correct them once you know your courier. The place whose PIN codes match most closely is used.</p>
         {zones.data!.map((z) => (
           <ActionForm key={z.id} action={saveZone.bind(null, z.id)} submit="Save" plain className="panel flex flex-wrap items-end gap-3">
@@ -58,6 +58,13 @@ export default async function Delivery() {
         <h2>Cars you buy after the order</h2>
         <ActionForm action={saveSupplierDays} submit="Save" plain className="panel flex flex-wrap items-end gap-3">
           <label className="field max-w-md">Extra days<input name="supplier_days" inputMode="numeric" className="input w-24!" required defaultValue={settings.data!.supplier_days} /><small>How long your supplier takes to hand a car over. It is added when you have none in stock and keep selling.</small></label>
+        </ActionForm>
+      </section>
+      <section className="grid gap-3">
+        <h2>Gift wrapping</h2>
+        <ActionForm action={saveGift} submit="Save" plain className="panel grid gap-4">
+          <label className="flex items-start gap-2"><input type="checkbox" name="gift_on" defaultChecked={settings.data!.gift_on} className="mt-1 size-4 accent-volt" /><span>Offer gift wrapping at checkout<br /><span className="hint">Customers are promised wrapping, their own note and no price in the parcel. Turn it on only when whoever packs the order can do all three.</span></span></label>
+          <label className="field max-w-xs">Price (₹)<input name="gift_price" inputMode="decimal" className="input w-28!" required defaultValue={settings.data!.gift_price / 100} /><small>For each order. 0 makes it free.</small></label>
         </ActionForm>
       </section>
     </div>

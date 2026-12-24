@@ -19,6 +19,7 @@ export default async function CheckoutPage() {
       </div>
     );
   }
+  const { gift_on, gift_price } = await getSettings();
   const db = await sessionDb();
   const { data: { user } } = await db.auth.getUser();
   const [{ data: methods }, policies, profile, addresses] = await Promise.all([
@@ -31,5 +32,5 @@ export default async function CheckoutPage() {
     email: user.email ?? "", name: profile?.data?.name || String(user.user_metadata.name ?? ""),
     phone: profile?.data?.phone ?? "", whatsapp_ok: profile?.data?.whatsapp_ok ?? false, addresses: addresses?.data ?? [],
   };
-  return <CheckoutForm shopper={shopper} methods={methods ?? []} hasTerms={policies.some((p) => p.slug === "terms")} />;
+  return <CheckoutForm shopper={shopper} methods={methods ?? []} giftPrice={gift_on ? gift_price : null} hasTerms={policies.some((p) => p.slug === "terms")} />;
 }

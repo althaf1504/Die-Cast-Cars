@@ -3,12 +3,15 @@ import Link from "next/link";
 import { useState } from "react";
 import { Photo } from "@shared/photo";
 import { Totals } from "@shared/summary";
+import { Offer } from "@/components/offer";
+import { SetNote } from "@/components/set-offer";
 import { FreeDelivery } from "@/components/free-delivery";
 import { useQuote } from "@/components/use-quote";
 import { MAX_EACH, setCoupon, setQuantity, useCart, useReady } from "@/lib/cart";
 import { money } from "@shared/format";
+import type { TruckOffer } from "@/lib/types";
 
-export function CartView() {
+export function CartView({ offer }: { offer: TruckOffer | null }) {
   const ready = useReady();
   const { items, coupon } = useCart();
   const { quote, error, loading } = useQuote();
@@ -58,10 +61,11 @@ export function CartView() {
             <button className="btn btn-plain">Apply</button>
           </form>
         )}
+        {offer && !coupon && <Offer offer={offer} />}
         <div aria-live="polite" className="grid gap-4">
           {loading && <p>Working out the total…</p>}
           {error && <p className="error">{error}</p>}
-          {quote && <><FreeDelivery quote={quote} /><Totals t={quote} /></>}
+          {quote && <><SetNote quote={quote} /><FreeDelivery quote={quote} /><Totals t={quote} /></>}
         </div>
         {quote ? <Link href="/checkout" className="btn">Check out</Link> : <button className="btn" disabled>Check out</button>}
       </aside>

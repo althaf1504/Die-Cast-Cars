@@ -314,7 +314,7 @@ test("delivery is free from exactly ₹999, after coupons", async () => {
 
 test("delivery days follow the PIN code, and the supplier's time is added only when a car must be bought", async () => {
   const p = await product({ stock: 1, sell_without_stock: true });
-  const cases = { 380015: [2, 3], 395007: [3, 4], 560001: [4, 6], 247001: [5, 8], 781001: [7, 12], 682555: [7, 12], 682001: [4, 6] };
+  const cases = { 520001: [2, 4], 500001: [3, 5], 560001: [3, 5], 380015: [4, 6], 395007: [5, 8], 781001: [7, 12], 682555: [7, 12], 682001: [3, 5] };
   for (const [pin, expected] of Object.entries(cases)) {
     assert.deepEqual(days(await ok(quote([[p, 1]], { postal_code: pin }))), expected, pin);
     assert.deepEqual(days(await ok(shopper.rpc("delivery_estimate", { p_pin: pin, p_product_id: p.id }))), expected, pin);
@@ -323,12 +323,12 @@ test("delivery days follow the PIN code, and the supplier's time is added only w
   assert.equal(await ok(shopper.rpc("delivery_estimate", { p_pin: "12", p_product_id: p.id })), null);
   await ok(admin.from("store_settings").update({ supplier_days: 5 }).eq("id", true));
   try {
-    assert.deepEqual(days(await ok(quote([[p, 1]], { postal_code: "380015" }))), [2, 3]);
-    assert.deepEqual(days(await ok(quote([[p, 2]], { postal_code: "380015" }))), [7, 8]);
+    assert.deepEqual(days(await ok(quote([[p, 1]], { postal_code: "520001" }))), [2, 4]);
+    assert.deepEqual(days(await ok(quote([[p, 2]], { postal_code: "520001" }))), [7, 9]);
     const placed = await ok(order([[p, 2]], { postal_code: "781001" }));
     const o = await row(placed);
     assert.deepEqual([o.delivery_min_days, o.delivery_max_days], [12, 17]);
-    assert.deepEqual(days(await ok(shopper.rpc("delivery_estimate", { p_pin: "380015", p_product_id: p.id }))), [7, 8]);
+    assert.deepEqual(days(await ok(shopper.rpc("delivery_estimate", { p_pin: "520001", p_product_id: p.id }))), [7, 9]);
   } finally {
     await ok(admin.from("store_settings").update({ supplier_days: 0 }).eq("id", true));
   }
@@ -390,4 +390,110 @@ test("a garage holds delivered cars and the ones missing from their series", asy
   await fails(shopper.rpc("my_garage"));
   await ok(move(o, "returned"));
   assert.deepEqual(await cars(), []);
+});
+
+test("a complete set costs less, and never adds up with a coupon", async () => {
+  const email = `set-${run}@example.com`, password = randomUUID();
+  const customer = createClient(env.API_URL, env.PUBLISHABLE_KEY, opts);
+  const { user } = await ok(server.auth.admin.createUser({ email, password, email_confirm: true }));
+  await ok(customer.auth.signInWithPassword({ email, password }));
+  const series = `Racers ${run}`;
+  const [a, b, c] = [await product({ series, price: 30000 }), await product({ series: series.toLowerCase(), price: 30000 }), await product({ series, price: 30100 })];
+  await product({ series, status: "draft" });
+  await product({ series, launch_at: new Date(Date.now() + 864e5).toISOString() });
+
+  const some = await ok(quote([[a, 1], [b, 1]]));
+  assert.equal(some.set_discount, 0);
+  assert.deepEqual([some.sets[0].complete, some.sets[0].missing.map((m) => m.product_id), some.sets[0].saving], [false, [c.id], 4500]);
+
+  const all = await ok(quote([[a, 2], [b, 1], [c, 1]]));
+  assert.deepEqual([all.set_discount, all.sets[0].complete], [4500, true], "one set, 5% in whole rupees");
+  assert.equal(all.total, all.subtotal - 4500 + all.delivery_fee);
+  assert.equal((await ok(quote([[a, 2], [b, 2], [c, 2]]))).set_discount, 9000);
+
+  const small = `S${run.toUpperCase()}`, big = `B${run.toUpperCase()}`;
+  await ok(admin.from("coupons").insert([{ code: small, kind: "fixed", value: 1000 }, { code: big, kind: "percent", value: 10 }]));
+  const withSmall = await ok(quote([[a, 1], [b, 1], [c, 1]], { coupon_code: small }));
+  assert.deepEqual([withSmall.set_discount, withSmall.discount, withSmall.coupon_code, withSmall.coupon_unused], [4500, 0, null, small]);
+  const withBig = await ok(quote([[a, 1], [b, 1], [c, 1]], { coupon_code: big }));
+  assert.deepEqual([withBig.set_discount, withBig.discount, withBig.coupon_code, withBig.coupon_unused], [0, 9010, big, null]);
+
+  const placed = await ok(order([[a, 1], [b, 1], [c, 1]], { coupon_code: small }));
+  const o = await row(placed);
+  assert.deepEqual([o.set_discount, o.coupon_id, o.total], [4500, null, placed.total]);
+  assert.equal((await ok(admin.from("coupons").select("used_count").eq("code", small).single())).used_count, 0);
+
+  // Someone who already received two of the three saves on the last one. Nobody else can claim to be them.
+  const first = await ok(order([[a, 1], [b, 1]], { user_id: user.id }));
+  await pay(first);
+  const f = await row(first);
+  await ok(move(f, "shipped"));
+  await ok(move(f, "delivered"));
+  const last = { items: [{ product_id: c.id, quantity: 1 }], user_id: user.id };
+  assert.equal((await ok(customer.rpc("quote_order", { p: last }))).set_discount, 1500);
+  assert.equal((await ok(shopper.rpc("quote_order", { p: last }))).set_discount, 0);
+
+  await ok(admin.from("products").update({ stock: 0 }).eq("id", c.id));
+  assert.deepEqual((await ok(quote([[a, 1]]))).sets, [], "a set that cannot be finished is not offered");
+});
+
+test("gift wrapping is off until the owner turns it on, and its price is fixed by the store", async () => {
+  const p = await product();
+  await fails(quote([[p, 1]], { gift: true }), /not available/);
+  await ok(admin.from("store_settings").update({ gift_on: true, gift_price: 6000 }).eq("id", true));
+  try {
+    const plain = await ok(quote([[p, 1]])), q = await ok(quote([[p, 1]], { gift: true }));
+    assert.deepEqual([plain.gift_fee, q.gift_fee, q.total - plain.total], [0, 6000, 6000]);
+    const extra = { gift: true, gift_note: " Happy birthday! ", gift_fee: 0 };
+    await fails(order([[p, 1]], { ...extra, expected_total: plain.total }), /Prices changed/);
+    const o = await row(await ok(order([[p, 1]], { ...extra, expected_total: q.total })));
+    assert.deepEqual([o.gift, o.gift_fee, o.gift_note, o.total], [true, 6000, "Happy birthday!", q.total]);
+    await fails(order([[p, 1]], { gift: true, gift_note: "x".repeat(301), expected_total: q.total }));
+    assert.equal((await row(await ok(order([[p, 1]], { gift_note: "not a gift" })))).gift_note, "");
+  } finally {
+    await ok(admin.from("store_settings").update({ gift_on: false, gift_price: 4900 }).eq("id", true));
+  }
+});
+
+test("the truck carries an offer only while its coupon works", async () => {
+  const code = `OFF${run.toUpperCase()}`;
+  assert.equal(await ok(shopper.rpc("truck_offer")), null);
+  const c = await ok(admin.from("coupons").insert({ code, kind: "percent", value: 10 }).select().single());
+  await shopper.from("store_settings").update({ truck_coupon_id: c.id }).eq("id", true);
+  assert.equal(await ok(shopper.rpc("truck_offer")), null);
+  await ok(admin.from("store_settings").update({ truck_coupon_id: c.id }).eq("id", true));
+  assert.equal((await ok(shopper.rpc("truck_offer"))).code, code);
+  for (const off of [{ active: false }, { active: true, ends_at: new Date(Date.now() - 1000).toISOString() }, { ends_at: null, usage_limit: 1, used_count: 1 }]) {
+    await ok(admin.from("coupons").update(off).eq("id", c.id));
+    assert.equal(await ok(shopper.rpc("truck_offer")), null);
+  }
+  await ok(admin.from("coupons").delete().eq("id", c.id));
+  assert.equal((await ok(admin.from("store_settings").select().single())).truck_coupon_id, null);
+});
+
+test("each order queues one confirmation and one shipped email, handed out once", async () => {
+  const p = await product();
+  const mine = async (o) => (await ok(server.rpc("claim_emails"))).filter((m) => m.order_id === o.id).map((m) => m.kind);
+  const placed = await ok(order([[p, 1]]));
+  const o = await row(placed);
+  assert.deepEqual(await mine(o), [], "not before it is paid");
+  const confirm = await pay(placed);
+  await ok(confirm());
+  const [one, two] = await Promise.all([mine(o), mine(o)]);
+  assert.deepEqual([...one, ...two], ["confirmed"]);
+  await ok(server.rpc("finish_email", { p_order_id: o.id, p_kind: "confirmed", p_error: "" }));
+  await ok(move(o, "processing"));
+  await ok(move(o, "shipped", { p_courier: "Delhivery", p_tracking_number: "D1" }));
+  assert.deepEqual(await mine(o), ["shipped"]);
+  await ok(server.rpc("finish_email", { p_order_id: o.id, p_kind: "shipped", p_error: "mail service is down" }));
+  assert.deepEqual(await mine(o), [], "waits before trying again");
+  sql(`update public.order_emails set tried_at = now() - interval '3 minutes' where order_id = ${o.id}`);
+  assert.deepEqual(await mine(o), ["shipped"]);
+  sql(`update public.order_emails set tried_at = null, created_at = now() - interval '3 days' where order_id = ${o.id}`);
+  assert.deepEqual(await mine(o), [], "old news is not sent");
+  for (const client of [shopper, stranger]) {
+    await fails(client.rpc("claim_emails"), /permission denied/);
+    await fails(client.rpc("finish_email", { p_order_id: o.id, p_kind: "shipped", p_error: "" }), /permission denied/);
+    assert.deepEqual((await client.from("order_emails").select("*")).data ?? [], []);
+  }
 });

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { sendOrderEmails } from "@/lib/email";
 import { paymentProvider } from "@/lib/payments";
 import { secretDb } from "@/lib/supabase/secret";
 
@@ -22,5 +24,6 @@ export async function POST(request: Request) {
     console.error("webhook", error);
     return new Response("Try again", { status: 500 }); // Razorpay sends it again
   }
+  after(sendOrderEmails);
   return new Response("OK");
 }

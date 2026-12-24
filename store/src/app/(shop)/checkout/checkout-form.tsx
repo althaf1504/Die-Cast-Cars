@@ -13,9 +13,9 @@ import { arrival, money } from "@shared/format";
 import { isPin, savePin, usePin } from "@/lib/pin";
 import { pay } from "@/lib/payments/browser";
 
-export function CheckoutForm({ shopper, methods, hasTerms }: {
+export function CheckoutForm({ shopper, methods, hasTerms, giftPrice }: {
   shopper: { email: string; name: string; phone: string; whatsapp_ok: boolean; addresses: Tables<"addresses">[] } | null;
-  methods: Tables<"delivery_methods">[]; hasTerms: boolean;
+  methods: Tables<"delivery_methods">[]; hasTerms: boolean; giftPrice: number | null;
 }) {
   const router = useRouter();
   const ready = useReady();
@@ -26,7 +26,8 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
   const saved = usePin();
   const [typedPin, setTypedPin] = useState<string | null>(null);
   const pin = typedPin ?? chosen?.postal_code ?? saved;
-  const { basket, quote, error, refresh } = useQuote(delivery, isPin(pin) ? pin : undefined);
+  const [gift, setGift] = useState(false);
+  const { basket, quote, error, refresh } = useQuote(delivery, isPin(pin) ? pin : undefined, gift);
   const [busy, setBusy] = useState(false);
   const orderKey = useRef("");
 
@@ -103,11 +104,23 @@ export function CheckoutForm({ shopper, methods, hasTerms }: {
             </label>
           ))}
         </fieldset>
+        {giftPrice !== null && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-3 text-xl font-extrabold">Is it a gift?</legend>
+            <label className="panel flex items-start gap-3 has-checked:outline-3 has-checked:outline-volt">
+              <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} className="mt-1 size-5 accent-volt" />
+              <span className="grow"><strong>Gift wrap this order</strong><br /><span className="hint">We wrap it, add your note and leave the price out of the parcel.</span></span>
+              <span>{giftPrice ? money(giftPrice) : "Free"}</span>
+            </label>
+            {gift && <label className="field">Your note<textarea name="gift_note" className="input" maxLength={300} rows={3} placeholder="Happy birthday, Kabir!" aria-invalid={!!result.fields?.gift_note} /><small>Blank means no note.</small>{result.fields?.gift_note && <span className="error">{result.fields.gift_note}</span>}</label>}
+          </fieldset>
+        )}
       </div>
       <aside className="panel grid content-start gap-4 self-start lg:sticky lg:top-28" aria-label="Order total">
         <h2>Your order</h2>
         <ul className="grid gap-1">{items.map((i) => <li key={i.id}>{i.quantity} × {i.name}</li>)}</ul>
         <div aria-live="polite" className="grid gap-3">
+          {quote?.coupon_unused && <p>Your full set saves more than {quote.coupon_unused}, so the set discount counts instead.</p>}
           {quote && <Totals t={quote} />}
           {error && <p className="error">{error} <Link href="/cart" className="link">Change your cart</Link></p>}
           {result.error && <p className="error">{result.error}</p>}

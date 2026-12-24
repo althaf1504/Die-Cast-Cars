@@ -3,7 +3,7 @@ import { ActionForm } from "@shared/action-form";
 import type { Tables } from "@shared/database.types";
 import { dateTime, money, toLocalInput } from "@shared/format";
 import { adminDb } from "@/lib/admin";
-import { saveCoupon } from "@/app/actions";
+import { saveCoupon, saveSetDiscount } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Coupons" };
 type Coupon = Tables<"coupons">;
@@ -41,8 +41,11 @@ function CouponForm({ c }: { c?: Coupon }) {
 
 export default async function Coupons() {
   const db = await adminDb();
-  const { data, error } = await db.from("coupons").select("*").order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
+  const [{ data, error }, settings] = await Promise.all([
+    db.from("coupons").select("*").order("created_at", { ascending: false }),
+    db.from("store_settings").select("set_discount").single(),
+  ]);
+  if (error || settings.error) throw new Error((error ?? settings.error)!.message);
   const now = new Date().toISOString();
   return (
     <div className="grid gap-6">
@@ -54,6 +57,12 @@ export default async function Coupons() {
           <CouponForm c={c} />
         </details>
       ))}
+      <section className="grid gap-3">
+        <h2>Full set discount</h2>
+        <ActionForm action={saveSetDiscount} submit="Save" plain className="panel flex flex-wrap items-end gap-3">
+          <label className="field max-w-xl">Percent off<input name="set_discount" inputMode="numeric" className="input w-24!" required defaultValue={settings.data.set_discount} /><small>For an order with every car of a series, or the last ones a customer still needs. 0 turns it off. It does not add up with a coupon: the customer gets whichever saves more. You set a car’s series on its product page.</small></label>
+        </ActionForm>
+      </section>
     </div>
   );
 }

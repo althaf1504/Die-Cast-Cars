@@ -5,7 +5,7 @@ import type { Quote } from "@/lib/types";
 /** How far the cart is from free delivery. */
 export function FreeDelivery({ quote: q }: { quote: Quote }) {
   if (!q.free_above) return null;
-  const spent = q.subtotal - q.discount, free = q.delivery_fee === 0;
+  const spent = q.subtotal - q.discount - q.set_discount, free = q.delivery_fee === 0;
   const share = free ? 1 : Math.min(spent / q.free_above, 1);
   return (
     <div className="grid gap-2 overflow-hidden">

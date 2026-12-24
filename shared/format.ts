@@ -5,6 +5,13 @@ const whole = rupees(0), exact = rupees(2);
 /** Prices are stored in paise. Shows ₹499, or ₹499.50 when there are paise. */
 export const money = (paise: number) => (paise % 100 ? exact : whole).format(paise / 100);
 
+/** "10% off", "₹100 off" or "Free delivery". */
+export const offerText = ({ kind, value }: { kind: string; value: number }) =>
+  kind === "percent" ? `${value}% off` : kind === "fixed" ? `${money(value)} off` : "Free delivery";
+
+/** What a full set saves: whole rupees, rounded down, as the database counts it. */
+export const setSaving = (paise: number, percent: number) => Math.floor((paise * percent) / 10000) * 100;
+
 export const percentOff = (price: number, current: number) => (current < price ? Math.round((1 - current / price) * 100) : 0);
 
 const TZ = "Asia/Kolkata";

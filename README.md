@@ -64,7 +64,12 @@ An order's page on the owner's site opens WhatsApp with a message written for it
 - **Series and the garage.** Products with the same series name form a set. A customer's My Garage page shows the cars that were delivered to them and the ones on sale that are missing from each set they started.
 - **Drops.** With "Goes on sale at" set, a product shows a countdown and its real stock. The database refuses to sell it earlier, and refuses to combine a drop with selling at zero stock.
 - **Waiting lists.** Shoppers leave a WhatsApp number on a sold-out car or a drop. Once it can be bought, the owner's Waiting list page opens a ready-written chat for each person. Numbers are deleted 30 days after that.
-- **Delivery dates.** `delivery_zones` holds days counted from Ahmedabad for groups of PIN codes, matched by their first digits. The owner edits them under Delivery. They start as estimates, not courier figures.
+- **Full set discount.** An order with every car of a series that is on sale, or the ones a signed-in shopper still needs, saves `set_discount` percent (5 to start, under Coupons). It never adds to a coupon: `private.quote` keeps whichever makes the order cheaper.
+- **Gift wrapping.** Off until the owner turns it on under Delivery. The fee, the note and "no price in the parcel" show on the order.
+- **Offer on the tow truck.** The owner picks a coupon on the Tow truck page. `truck_offer()` returns it only while it works, so the banner cannot show a dead code.
+- **Order emails.** A trigger queues one `confirmed` and one `shipped` row in `order_emails`; `store/src/lib/email.ts` sends them through Resend. They run after a payment, when the owner marks an order shipped, and once a day for any that failed. Set `RESEND_API_KEY` and `EMAIL_FROM` on the store's Vercel project to switch them on. News older than two days is never sent.
+- **Garage picture.** Drawn in the shopper's browser (`store/src/lib/garage-picture.ts`) and never uploaded.
+- **Delivery dates.** `delivery_zones` holds days counted from Andhra Pradesh for groups of PIN codes, matched by their first digits. The owner edits them under Delivery. They start as estimates, not courier figures.
 
 ## The tow truck
 

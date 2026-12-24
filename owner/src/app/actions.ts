@@ -3,10 +3,12 @@ import { TRUCKS, truckNow, USUAL } from "@shared/trucks";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import type { FormState } from "@shared/action-form";
 import { fromLocalInput } from "@shared/format";
 import { sessionDb } from "@shared/supabase/session";
 import { adminDb } from "@/lib/admin";
+import { storeUrl } from "@/lib/store-url";
 
 // Each action signs in as the admin, so the database refuses anyone who is not one.
 
@@ -191,10 +193,14 @@ export async function makeMainPhoto(productId: number, id: number): Promise<Form
 
 export async function updateOrder(id: number, status: string, _: FormState, form: FormData): Promise<FormState> {
   const db = await adminDb();
-  return run(async () => check((await db.rpc("admin_update_order", {
-    p_id: id, p_status: status, p_note: text(form, "note"), p_courier: text(form, "courier"),
-    p_tracking_number: text(form, "tracking_number"), p_tracking_url: text(form, "tracking_url"), p_restock: flag(form, "restock"),
-  })).error));
+  return run(async () => {
+    check((await db.rpc("admin_update_order", {
+      p_id: id, p_status: status, p_note: text(form, "note"), p_courier: text(form, "courier"),
+      p_tracking_number: text(form, "tracking_number"), p_tracking_url: text(form, "tracking_url"), p_restock: flag(form, "restock"),
+    })).error);
+    // The store holds the mail key, so it sends the email. If it cannot be reached now, it does so with its next one.
+    if (status === "shipped") after(() => fetch(storeUrl("/api/emails"), { method: "POST", signal: AbortSignal.timeout(20_000) }).catch((e) => console.error("order email", e)));
+  });
 }
 export async function addOrderEvent(id: number, _: FormState, form: FormData): Promise<FormState> {
   const db = await adminDb();
@@ -264,6 +270,23 @@ export async function saveSupplierDays(_: FormState, form: FormData): Promise<Fo
   });
 }
 
+export async function saveSetDiscount(_: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const set_discount = whole(form, "set_discount") ?? 0;
+    if (set_discount > 90) throw new Invalid("Use 90 percent or less.");
+    check((await db.from("store_settings").update({ set_discount }).eq("id", true)).error);
+  });
+}
+export async function saveGift(_: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const gift_price = paise(form, "gift_price") ?? 0;
+    if (gift_price > 1000000) throw new Invalid("Use ₹10,000 or less.");
+    check((await db.from("store_settings").update({ gift_on: flag(form, "gift_on"), gift_price }).eq("id", true)).error);
+  });
+}
+
 // ---------------------------------------------------------------- waiting list
 
 export async function markTold(id: number, told: boolean): Promise<FormState> {
@@ -307,9 +330,10 @@ export async function saveTruck(_: FormState, form: FormData): Promise<FormState
   return run(async () => {
     const truck = text(form, "truck"), until = text(form, "truck_until");
     if (!TRUCKS.some((t) => t.id === truck)) throw new Invalid("Pick a truck.");
+    const truck_coupon_id = whole(form, "truck_coupon_id");
     const truck_until = truck === USUAL || !until ? null : until;
     if (truck_until && truckNow({ truck, truck_until }).id !== truck) throw new Invalid("Pick a last day that has not passed.");
-    check((await db.from("store_settings").update({ truck, truck_until }).eq("id", true)).error);
+    check((await db.from("store_settings").update({ truck, truck_until, truck_coupon_id }).eq("id", true)).error);
   });
 }
 export async function saveCategory(id: number | null, _: FormState, form: FormData): Promise<FormState> {

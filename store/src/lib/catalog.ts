@@ -1,7 +1,9 @@
 import "server-only";
 import { cache } from "react";
 import type { Media } from "@shared/photo";
+import { truckNow } from "@shared/trucks";
 import { publicDb } from "./supabase/public";
+import type { TruckOffer } from "./types";
 
 const CARD = "id, slug, name, brand, scale, price, current_price, stock, sell_without_stock, launch_at, accent, product_images(url, alt, position, kind, plain)";
 
@@ -108,3 +110,20 @@ export async function getLatestReviews() {
   return must(await publicDb().from("reviews").select("id, rating, title, body, display_name, products(name, slug)")
     .neq("body", "").order("created_at", { ascending: false }).limit(3));
 }
+
+/** Every car of a series that is on sale. Empty when they cannot all be bought, or when full sets save nothing. */
+export async function getSet(series: string) {
+  if (!series || !(await getSettings()).set_discount) return [];
+  const { data, error } = await publicDb().from("products").select(CARD).eq("status", "active")
+    .ilike("series", series.replace(/[\\%_]/g, "\\$&")).or(`launch_at.is.null,launch_at.lte.${new Date().toISOString()}`)
+    .order("id").limit(50).overrideTypes<ProductRow[], { merge: false }>();
+  if (error) throw new Error(error.message);
+  return data.length > 1 && data.every((p) => p.stock > 0 || p.sell_without_stock) ? data : [];
+}
+
+/** The offer on the tow truck. It leaves with the truck it was put on. */
+export const getTruckOffer = cache(async () => {
+  const settings = await getSettings();
+  if (!settings.truck_coupon_id || truckNow(settings).id !== settings.truck) return null;
+  return (await publicDb().rpc("truck_offer")).data as TruckOffer | null;
+});

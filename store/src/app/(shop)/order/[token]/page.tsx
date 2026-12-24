@@ -9,16 +9,17 @@ import { Photo } from "@shared/photo";
 import { Stars } from "@shared/stars";
 import { Totals } from "@shared/summary";
 import { arrival, date, dateTime, money, STATUS } from "@shared/format";
+import { truckNow } from "@shared/trucks";
+import { getSettings } from "@/lib/catalog";
 import { publicDb } from "@/lib/supabase/public";
 import { sessionDb } from "@shared/supabase/session";
 import type { OrderView } from "@/lib/types";
 import { claimOrder } from "../../account/actions";
+import { OrderRoad } from "./order-road";
 import { PayButton } from "./pay-button";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
-
-const STEPS = ["confirmed", "processing", "shipped", "out_for_delivery", "delivered"];
 
 export default async function OrderPage({ params }: PageProps<"/order/[token]">) {
   const { token } = await params;
@@ -28,7 +29,6 @@ export default async function OrderPage({ params }: PageProps<"/order/[token]">)
   if (!data) notFound();
   const o = data as unknown as OrderView;
   const { data: { user } } = await (await sessionDb()).auth.getUser();
-  const step = STEPS.indexOf(o.status);
   const finished = ["delivered", "cancelled", "returned"].includes(o.status);
   const headline: Record<string, string> = {
     pending_payment: "Your order is waiting for payment",
@@ -62,21 +62,7 @@ export default async function OrderPage({ params }: PageProps<"/order/[token]">)
           : <p><Link href={`/login?next=/order/${o.token}`} className="link">Sign in or create an account</Link> to keep this order with your details.</p>)}
       </header>
 
-      {step >= 0 && (
-        <div className="grid gap-3 overflow-hidden rounded-[14px] bg-[#dfe6ff] px-4 pb-5 pt-8 sm:px-8">
-          <div aria-hidden className="relative mr-20 h-20 sm:mr-32">
-            <div className="absolute inset-x-0 bottom-0 -mr-20 h-4 rounded-full border-b-4 border-[#b93400] bg-flame sm:-mr-32" />
-            <div className="roll-in absolute bottom-3.5 h-16 w-20 sm:w-32" style={{ left: `${(step / (STEPS.length - 1)) * 100}%` }}><Photo src="/art/gt-side.webp" alt="" sizes="128px" className="object-contain object-bottom" /></div>
-          </div>
-          <ol className="grid gap-1 sm:grid-cols-5" aria-label="Delivery progress">
-            {STEPS.map((s, i) => (
-              <li key={s} aria-current={i === step ? "step" : undefined} className={`sm:last:text-right sm:[&:not(:first-child):not(:last-child)]:text-center ${i === step ? "text-lg font-extrabold" : i < step ? "font-bold" : "text-ink-soft"}`}>
-                {STATUS[s]}<span className="sr-only">{i < step ? " (done)" : i > step ? " (not yet)" : ""}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <OrderRoad status={o.status} truck={truckNow(await getSettings())} photo={o.items[0]?.image_url ?? null} plain={o.items[0]?.plain ?? false} />
 
       {(o.tracking_number || o.courier) && (
         <p className="panel">
@@ -123,6 +109,7 @@ export default async function OrderPage({ params }: PageProps<"/order/[token]">)
             <strong>Delivering to</strong><br />{o.customer_name}<br />{o.address_line1}<br />{o.address_line2 && <>{o.address_line2}<br /></>}
             {o.city}, {o.state} {o.postal_code}<br />{o.phone}
           </address>
+          {o.gift && <p><strong>Gift wrapped, with no price in the parcel.</strong>{o.gift_note && <><br />Your note: <span className="whitespace-pre-line">{o.gift_note}</span></>}</p>}
         </aside>
       </div>
     </div>
