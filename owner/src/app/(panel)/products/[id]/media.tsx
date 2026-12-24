@@ -16,9 +16,29 @@ async function shrink(file: File) {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
+  const cut = trim(canvas);
   // Safari cannot write WebP and returns PNG instead, so use whatever type came back.
   const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("empty"))), "image/webp", 0.85));
-  return { image, ...study(canvas) };
+  return { image, cut, ...study(canvas) };
+}
+
+/** Crops the empty space around a model that was cut out of its background. Returns false for any other photo. */
+function trim(photo: HTMLCanvasElement) {
+  const { width, height } = photo, ctx = photo.getContext("2d")!, { data } = ctx.getImageData(0, 0, width, height);
+  let left = width, right = 0, top = height, bottom = 0, clear = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 20) { clear++; continue; }
+    const x = ((i - 3) / 4) % width, y = Math.floor(i / 4 / width);
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = y;
+  }
+  if (clear < width * height * 0.05 || right <= left || bottom <= top) return false;
+  const edge = Math.round((right - left) * 0.03), w = right - left + 1, h = bottom - top + 1;
+  const model = ctx.getImageData(left, top, w, h);
+  photo.width = w + edge * 2;
+  photo.height = h + edge * 2;
+  ctx.putImageData(model, edge, edge);
+  return true;
 }
 
 /** Is the background plain white, and what colour is the car? The store lights its stand to match. */
@@ -62,8 +82,9 @@ export function MediaManager({ productId, media }: { productId: number; media: T
       if (error) throw error;
       return addMedia(productId, { path, kind: "video" });
     }
-    const { image, plain, accent } = await shrink(file);
-    const path = `${productId}/${crypto.randomUUID()}.${image.type.split("/")[1]}`;
+    const { image, cut, plain, accent } = await shrink(file);
+    // The store knows a model without a background by "-cut" in the name of its photo.
+    const path = `${productId}/${crypto.randomUUID()}${cut ? "-cut" : ""}.${image.type.split("/")[1]}`;
     const { error } = await bucket("product-images").upload(path, image, { contentType: image.type, cacheControl: "31536000" });
     if (error) throw error;
     return addMedia(productId, { path, kind: "image", plain, accent });
@@ -98,6 +119,7 @@ export function MediaManager({ productId, media }: { productId: number; media: T
                 {m.kind === "video" ? <video src={mediaUrl(m.url)} controls preload="metadata" className="absolute inset-0 h-full w-full bg-ink object-contain" />
                   : <Photo src={mediaUrl(m.url)} alt={m.alt} sizes="20rem" className="object-contain" />}
               </div>
+              {m.kind === "image" && !m.plain && <p>This photo has a background, so the tow truck takes the whole picture. Use a PNG without a background to show only the car.</p>}
               <ActionForm action={describePhoto.bind(null, m.id)} submit="Save description" plain className="grid gap-2"><label className="field">What it shows<input name="alt" className="input" defaultValue={m.alt} /></label></ActionForm>
               <div className="flex flex-wrap gap-3">
                 {m.id === firstPhoto ? <strong className="self-center">Main photo</strong>
@@ -111,7 +133,7 @@ export function MediaManager({ productId, media }: { productId: number; media: T
       <label className="field w-fit">
         {media.length ? "Add more photos or videos" : "Add photos or videos"}
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" multiple disabled={!!progress} className="input" onChange={async (e) => { const input = e.currentTarget; if (input.files?.length) await upload(input.files); input.value = ""; }} />
-        <small>Choose as many as you like. Photos on a plain white background look best, and MP4 videos (up to 50 MB) play everywhere.</small>
+        <small>Choose as many as you like. Use PNG photos with a transparent background, so that the tow truck takes only the car. MP4 videos (up to 50 MB) play everywhere.</small>
       </label>
       <p role="status">{progress}</p>
       {errors.map((e) => <p key={e} role="alert" className="error">{e}</p>)}

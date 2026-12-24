@@ -83,6 +83,9 @@
   }
   .photo-plain { object-fit: contain; mix-blend-mode: multiply; }
   .photo-full { object-fit: contain; }
+  /* A model without a background keeps its own colours, and casts a shadow on its stand. */
+  :is(div, .shot):has(> img[src*="-cut."], > .roller > img[src*="-cut."]) { mix-blend-mode: normal !important; }
+  img[src*="-cut."] { filter: drop-shadow(0 0.5rem 0.5rem rgb(20 18 58 / 0.28)); }
 
   /* Pages sit in a column unless they open with something full width. */
   .page:not(:has(> .full)) { width: 100%; max-width: 80rem; margin-inline: auto; padding: 2.5rem 1rem; }

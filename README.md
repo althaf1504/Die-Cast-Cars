@@ -66,9 +66,11 @@ An order's page on the owner's site opens WhatsApp with a message written for it
 - **Waiting lists.** Shoppers leave a WhatsApp number on a sold-out car or a drop. Once it can be bought, the owner's Waiting list page opens a ready-written chat for each person. Numbers are deleted 30 days after that.
 - **Delivery dates.** `delivery_zones` holds days counted from Ahmedabad for groups of PIN codes, matched by their first digits. The owner edits them under Delivery. They start as estimates, not courier figures.
 
-## The vintage car
+## The tow truck
 
-Opening a model from a card sends a vintage car to fetch it and carry it to its page (`store/src/lib/haul.ts`). The page starts to open at the click, and pointing at a card already fetches it, so nothing waits for the car. The ride plays on every click. Another click takes over from the ride before it. People who ask their device for less motion see no ride.
+Opening a model from a card sends a vintage tow truck (`store/src/lib/haul.ts`). It backs in, hooks the model and tows it off the right edge in 0.8 seconds; then the page opens, and the truck comes in from the left and drops the model on its stand. The page is fetched meanwhile, so the truck is the only wait, and a second click skips it. Another click takes over from the ride before it. People who ask their device for less motion see no ride.
+
+Photos without a background (transparent PNG) are towed as the model alone. The owner site trims the empty space around them and marks them with `-cut` in the file name. Photos on white lose the white. Any other photo is towed as a whole picture.
 
 ## How the money is kept safe
 
