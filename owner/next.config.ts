@@ -8,7 +8,7 @@ const root = path.join(import.meta.dirname, "..");
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   images: {
-    remotePatterns: [new URL("/storage/v1/object/public/product-images/**", supabase), new URL("/samples/**", store)],
+    remotePatterns: [new URL("/storage/v1/object/public/product-images/**", supabase), new URL("/samples/**", store), new URL("/tow/**", store)],
     dangerouslyAllowLocalIP: supabase.hostname === "127.0.0.1",
   },
   async headers() {

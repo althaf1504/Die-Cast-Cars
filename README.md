@@ -70,6 +70,8 @@ An order's page on the owner's site opens WhatsApp with a message written for it
 
 Opening a model from a card sends a vintage tow truck (`store/src/lib/haul.ts`). It backs in, hooks the model and tows it off the right edge in 0.8 seconds; then the page opens, and the truck comes in from the left and drops the model on its stand. The page is fetched meanwhile, so the truck is the only wait, and a second click skips it. Another click takes over from the ride before it. People who ask their device for less motion see no ride.
 
+The owner picks the truck on the owner site's Tow truck page: the Old workhorse, ten festival trucks and three other looks. A truck can have a last day, after which the Old workhorse comes back by itself. To add one, put its pictures in `store/public/tow/` and its measurements in `shared/trucks.ts`. The trucks are AI-made pictures. The Independence and Republic Day truck shows the colours but not the National Flag, because the Flag Code does not allow the flag as a decoration or on the sides of a vehicle.
+
 Photos without a background (transparent PNG) are towed as the model alone. The owner site trims the empty space around them and marks them with `-cut` in the file name. Photos on white lose the white. Any other photo is towed as a whole picture.
 
 ## How the money is kept safe

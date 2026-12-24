@@ -1,17 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addTransitionType, startTransition, useEffect, useRef } from "react";
-import { towAway, warmUp } from "@/lib/haul";
+import { addTransitionType, startTransition, useRef } from "react";
+import { towAway } from "@/lib/haul";
 
 /** A link to a model's page. The photo marked data-photo in the nearest data-car is what the tow truck takes there. */
 export function CarLink({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) {
   const router = useRouter();
   const link = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    const timer = setTimeout(warmUp, 1500);
-    return () => clearTimeout(timer);
-  }, []);
   // Pointing at a model fetches its page, so that it is ready when the truck has left.
   const ready = () => router.prefetch(href, { kind: "full" });
   return (

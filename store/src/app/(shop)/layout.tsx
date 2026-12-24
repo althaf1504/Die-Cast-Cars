@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { CartLink } from "@/components/cart-link";
+import { SendTruck } from "@/components/send-truck";
 import { getCategories, getPolicies, getSettings } from "@/lib/catalog";
+import { truckNow } from "@shared/trucks";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const [settings, categories, policies, jar] = await Promise.all([getSettings(), getCategories(), getPolicies(), cookies()]);
@@ -10,6 +12,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const account = <Link href={signedIn ? "/account" : "/login"} className="font-bold hover:underline">{signedIn ? "Account" : "Sign in"}</Link>;
   return (
     <>
+      <SendTruck truck={truckNow(settings)} />
       <a href="#main" className="btn sr-only focus:not-sr-only focus:absolute focus:z-60">Skip to content</a>
       {settings.announcement && <p className="bg-sun px-4 py-2 text-center font-bold">{settings.announcement}</p>}
       <header className="top-0 z-40 bg-ink text-white sm:sticky [--color-volt:var(--color-sun)]" style={{ viewTransitionName: "site-header" }}>

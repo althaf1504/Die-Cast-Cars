@@ -1,4 +1,5 @@
 "use server";
+import { TRUCKS, truckNow, USUAL } from "@shared/trucks";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -299,6 +300,16 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
       store_name: text(form, "store_name"), announcement: text(form, "announcement"), support_email: text(form, "support_email"),
       support_phone: text(form, "support_phone"), business_address: text(form, "business_address"),
     }).eq("id", true)).error);
+  });
+}
+export async function saveTruck(_: FormState, form: FormData): Promise<FormState> {
+  const db = await adminDb();
+  return run(async () => {
+    const truck = text(form, "truck"), until = text(form, "truck_until");
+    if (!TRUCKS.some((t) => t.id === truck)) throw new Invalid("Pick a truck.");
+    const truck_until = truck === USUAL || !until ? null : until;
+    if (truck_until && truckNow({ truck, truck_until }).id !== truck) throw new Invalid("Pick a last day that has not passed.");
+    check((await db.from("store_settings").update({ truck, truck_until }).eq("id", true)).error);
   });
 }
 export async function saveCategory(id: number | null, _: FormState, form: FormData): Promise<FormState> {

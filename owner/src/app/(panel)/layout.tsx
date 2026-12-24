@@ -6,7 +6,7 @@ import { NavLink } from "./nav-link";
 
 const LINKS = [
   ["/", "Today"], ["/orders", "Orders"], ["/restock", "Restock"], ["/waiting", "Waiting list"], ["/buying", "To buy"], ["/products", "Products"],
-  ["/coupons", "Coupons"], ["/delivery", "Delivery"], ["/reviews", "Reviews"], ["/policies", "Pages"], ["/settings", "Settings"],
+  ["/coupons", "Coupons"], ["/delivery", "Delivery"], ["/reviews", "Reviews"], ["/policies", "Pages"], ["/trucks", "Tow truck"], ["/settings", "Settings"],
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

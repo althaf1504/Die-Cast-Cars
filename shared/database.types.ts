@@ -345,14 +345,14 @@ isOneToOne: false
                   ]
                 },"store_settings": {
                   Row: {
-                    "announcement": string,"business_address": string,"id": boolean,"store_name": string,"supplier_days": number,"support_email": string,"support_phone": string,"updated_at": string
+                    "announcement": string,"business_address": string,"id": boolean,"store_name": string,"supplier_days": number,"support_email": string,"support_phone": string,"truck": string,"truck_until": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "announcement"?: string,"business_address"?: string,"id"?: boolean,"store_name"?: string,"supplier_days"?: number,"support_email"?: string,"support_phone"?: string,"updated_at"?: string
+                    "announcement"?: string,"business_address"?: string,"id"?: boolean,"store_name"?: string,"supplier_days"?: number,"support_email"?: string,"support_phone"?: string,"truck"?: string,"truck_until"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "announcement"?: string,"business_address"?: string,"id"?: boolean,"store_name"?: string,"supplier_days"?: number,"support_email"?: string,"support_phone"?: string,"updated_at"?: string
+                    "announcement"?: string,"business_address"?: string,"id"?: boolean,"store_name"?: string,"supplier_days"?: number,"support_email"?: string,"support_phone"?: string,"truck"?: string,"truck_until"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     

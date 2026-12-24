@@ -1,3 +1,5 @@
+import { TRUCKS, type Truck } from "@shared/trucks";
+
 /* A vintage tow truck takes the model a shopper opens to the model's page.
 
    towAway() runs where the model was clicked: the truck backs in, hooks the model and leaves by the right edge, and then
@@ -6,9 +8,10 @@
    the ride before it. */
 
 const SECOND = 1000, LEAVE = 800, ARRIVE = 1500;
-const BODY = "/art/tow-body.webp", WHEEL = "/art/vintage-wheel.webp", HOOK = "/art/tow-hook.webp";
-// Where things are on the picture of the truck, as shares of its width (or height, for axle and road).
-const TRUCK = { ratio: 0.39, wheels: [0.3318, 0.848], axle: 0.7915, wheel: 0.154, road: 0.985, boom: 0.073, chainTop: 0.024, chain: 0.23, hook: 0.243, load: 0.8 };
+// How long the towed model is next to the truck.
+const LOAD = 0.72;
+let truck = TRUCKS[0];
+const picture = (part: string) => `/tow/${truck.id}-${part}.webp`;
 const BRAKE = "cubic-bezier(0.15, 0.8, 0.3, 1)", LAUNCH = "cubic-bezier(0.6, 0, 0.9, 0.5)", LIFT = "cubic-bezier(0.3, 0, 0.3, 1)", FALL = "cubic-bezier(0.6, 0, 1, 0.7)";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -20,9 +23,10 @@ let trip: Trip | null = null;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Fetches the truck's pictures ahead of the first click. */
-export function warmUp() {
-  if (!calm()) for (const src of [BODY, WHEEL, HOOK]) new Image().src = src;
+/** Sets the truck the owner picked, and fetches its pictures ahead of the first click. */
+export function sendTruck(next: Truck) {
+  truck = next;
+  if (!calm()) for (const src of ["body", "wheel", "hook"]) new Image().src = picture(src);
 }
 
 function endTrip() {
@@ -100,23 +104,23 @@ const FIXED = "position:fixed;left:0;top:0;pointer-events:none;will-change:trans
 
 /** The truck, standing off screen. drive() takes its stops as [moment 0..1, x, easing to the next stop]. */
 function towTruck(width: number, road: number, signal: AbortSignal) {
-  const height = width * TRUCK.ratio, top = road - height * TRUCK.road, size = width * TRUCK.wheel;
+  const { wheels: axles, boom, chainTop, chain } = truck, height = width * truck.ratio, top = road - height;
   const layer = (z: number) => piece("div", `${FIXED}z-index:${z};width:${width}px;height:${height}px;transform:translate(-200vw,0)`, signal);
   // The model rides between the truck and its hook.
-  const truck = layer(60), front = layer(62);
+  const rig = layer(60), front = layer(62);
   const part = (src: string, css: string, parent: Element) => {
     const img = piece("img", `position:absolute;max-width:none;${css}`, signal, parent) as HTMLImageElement;
     img.src = src;
     return img;
   };
-  const body = part(BODY, "inset:0;width:100%;height:100%", truck);
-  const wheels = TRUCK.wheels.map((x) => part(WHEEL, `width:${size}px;height:${size}px;left:${x * width - size / 2}px;top:${TRUCK.axle * height - size / 2}px`, truck));
-  const hook = part(HOOK, `height:${TRUCK.chain * width}px;left:${TRUCK.boom * width}px;top:${TRUCK.chainTop * width}px;translate:-50% 0;transform-origin:50% 0`, front);
+  const body = part(picture("body"), "inset:0;width:100%;height:100%", rig);
+  const wheels = axles.map(([x, y, size]) => part(picture("wheel"), `width:${size * width}px;height:${size * width}px;left:${(x - size / 2) * width}px;top:${(y - size / 2) * width}px`, rig));
+  const hook = part(picture("hook"), `height:${chain * width}px;left:${boom * width}px;top:${chainTop * width}px;translate:-50% 0;transform-origin:50% 0`, front);
   type Stop = [at: number, x: number, easing?: string];
   const drive = (stops: Stop[], timing: KeyframeAnimationOptions) => {
     const options = { fill: "both", ...timing } as const;
-    for (const el of [truck, front]) el.animate(stops.map(([offset, x, easing = "linear"]) => ({ offset, easing, transform: `translate(${x}px, ${top}px)` })), options);
-    const turn = (x: number) => ((x - stops[0][1]) / (Math.PI * size)) * 360;
+    for (const el of [rig, front]) el.animate(stops.map(([offset, x, easing = "linear"]) => ({ offset, easing, transform: `translate(${x}px, ${top}px)` })), options);
+    const turn = (x: number) => ((x - stops[0][1]) / (Math.PI * axles[0][2] * width)) * 360;
     for (const wheel of wheels) wheel.animate(stops.map(([offset, x, easing = "linear"]) => ({ offset, easing, transform: `rotate(${turn(x)}deg)` })), options);
   };
   /** The springs give when the weight comes on or off. */
@@ -126,13 +130,13 @@ function towTruck(width: number, road: number, signal: AbortSignal) {
   /** The model behind a truck at x: its nose on the hook, its back wheels on the road. */
   const towed = (x: number, { ratio, body }: Load): Pose => {
     const share = body.right - body.left, shape = (share * ratio) / (body.floor - body.top);
-    const long = Math.min(width * TRUCK.load, width * 0.5 * shape), w = long / share, h = w / ratio;
-    const reach = long * 0.83, rise = road - top - TRUCK.hook * width;
+    const long = Math.min(width * LOAD, width * 0.5 * shape), w = long / share, h = w / ratio;
+    const reach = long * 0.83, rise = road - top - truck.hook * width;
     const under = Math.max(long * 0.07, rise - reach * Math.sin(Math.PI / 20)), angle = Math.asin((rise - under) / reach);
     const nose = [body.right * w - long * 0.05, body.floor * h - under];
     return {
-      x: x + TRUCK.boom * width - nose[0] * Math.cos(angle) - nose[1] * Math.sin(angle),
-      y: top + TRUCK.hook * width + nose[0] * Math.sin(angle) - nose[1] * Math.cos(angle),
+      x: x + truck.boom * width - nose[0] * Math.cos(angle) - nose[1] * Math.sin(angle),
+      y: top + truck.hook * width + nose[0] * Math.sin(angle) - nose[1] * Math.cos(angle),
       width: w, height: h, turn: (-angle * 180) / Math.PI,
     };
   };
@@ -186,12 +190,12 @@ export function towAway(img: HTMLImageElement | null, plain: boolean, href: stri
     open();
   };
 
-  const long = from.width * (body.right - body.left), width = Math.min(Math.max(long / TRUCK.load, 230), 620);
-  const road = Math.min(Math.max(from.y + from.height * body.floor, width * TRUCK.ratio + 12), innerHeight - 6);
+  const long = from.width * (body.right - body.left), width = Math.min(Math.max(long / LOAD, 230), 620);
+  const road = Math.min(Math.max(from.y + from.height * body.floor, width * truck.ratio + 12), innerHeight - 6);
   const { drive, dip, swing, towed } = towTruck(width, road, signal);
   // Next to the right edge the model is pulled over to the truck, so that the truck can be seen.
-  const stopAt = Math.min(from.x + from.width * body.right - width * TRUCK.boom, innerWidth - width * 0.75);
-  const hooked = towed(stopAt, load), gone = innerWidth + width * TRUCK.load + 50;
+  const stopAt = Math.min(from.x + from.width * body.right - width * truck.boom, innerWidth - width * 0.75);
+  const hooked = towed(stopAt, load), gone = innerWidth + width * LOAD + 50;
   drive([[0, innerWidth + 20, BRAKE], [0.32, stopAt], [0.46, stopAt, LAUNCH], [1, gone]], { duration: LEAVE });
   swing(0, 0.36 * LEAVE);
   const { el: cargo, at } = model(load, Math.max(from.width, hooked.width), signal);
@@ -214,7 +218,7 @@ export function towAway(img: HTMLImageElement | null, plain: boolean, href: stri
   // On a slow connection the truck keeps driving along the bottom until the page is here.
   later(LEAVE + 350, () => {
     const w = Math.min(width, 300), slow = towTruck(w, innerHeight - 8, signal), lap = { duration: 2000, iterations: Infinity };
-    const start = -w, end = innerWidth + w * TRUCK.load, rest = slow.towed(start, load), small = model(load, rest.width, signal);
+    const start = -w, end = innerWidth + w * LOAD, rest = slow.towed(start, load), small = model(load, rest.width, signal);
     slow.drive([[0, start], [1, end]], lap);
     small.el.animate([{ transform: small.at(rest) }, { transform: small.at(moved(rest, end - start)) }], lap);
   });
@@ -235,9 +239,9 @@ export function deliver(photo: HTMLElement, href: string) {
     if (!img) return endTrip();
     const { body } = load, to = pictureBox(img, load.ratio), stand = photo.parentElement!.getBoundingClientRect();
     const long = to.width * (body.right - body.left), room = innerWidth - Math.max(stand.left, 0);
-    const width = Math.min(long / TRUCK.load, room / (1 + TRUCK.load), 760), road = Math.min(stand.bottom - 10, innerHeight - 6);
+    const width = Math.min(long / LOAD, room / (1 + LOAD), 760), road = Math.min(stand.bottom - 10, innerHeight - 6);
     const { drive, dip, swing, towed } = towTruck(width, road, signal);
-    const stopAt = Math.min(to.x + to.width * body.right - width * TRUCK.boom, innerWidth - width * 0.97);
+    const stopAt = Math.min(to.x + to.width * body.right - width * truck.boom, innerWidth - width * 0.97);
     const start = -width - 40, gone = innerWidth + 60, duration = ARRIVE;
     drive([[0, start, BRAKE], [0.4, stopAt], [0.58, stopAt, LAUNCH], [0.92, gone], [1, gone]], { duration });
     const { el: cargo, at } = model(load, Math.max(to.width, 1), signal), hooked = towed(stopAt, load);
